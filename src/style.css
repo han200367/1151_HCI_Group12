@@ -1,0 +1,461 @@
+@font-face {
+  font-family: Calligraphy;
+  src: url('/assets/calligraphy.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: ExhibitionKai;
+  src: url('/assets/kai.ttf') format('truetype');
+  font-display: swap;
+}
+
+:root {
+  color: #342f29;
+  background: #d8d4cc;
+  font-family: "Noto Serif TC", "Songti TC", serif;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #d8d4cc;
+}
+
+.stage {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4rem, 9vw, 9rem);
+  padding: 2vh 2vw;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, .16), transparent 34%, rgba(80, 72, 60, .035) 72%, transparent),
+    linear-gradient(180deg, #dedbd4 0%, #d4d0c8 100%);
+}
+
+.museum-label {
+  flex: 0 1 320px;
+  width: clamp(250px, 28vw, 320px);
+  height: auto;
+  aspect-ratio: 4 / 5;
+  max-width: 320px;
+  max-height: 400px;
+  overflow: hidden;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(.55rem, 1.1vw, .9rem);
+  align-self: end;
+  margin-bottom: 6vh;
+  color: #2a2a2a;
+  background: #f7f6f2;
+  border: 1px solid rgba(0, 0, 0, .08);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .1), 0 1px 3px rgba(0, 0, 0, .08);
+  font-family: ExhibitionKai, "Kaiti TC", "BiauKai", serif;
+  font-size: clamp(9px, 1vw, 12px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: .035em;
+}
+
+.label-header {
+  padding-bottom: clamp(3px, .45vh, 6px);
+  border-bottom: 1px solid rgba(42, 42, 42, .16);
+}
+
+.label-header h1 {
+  margin: 0;
+  font-size: clamp(16px, 2.1vh, 22px);
+  font-weight: 600;
+  letter-spacing: .12em;
+}
+
+.subtitle,
+.collection {
+  margin: clamp(2px, .25vh, 4px) 0 0;
+  color: #555;
+  font-size: .92em;
+  letter-spacing: .06em;
+}
+
+.label-description {
+  margin: clamp(4px, .55vh, 7px) 0 0;
+}
+
+.label-guide {
+  margin-top: 1em;
+}
+
+.label-guide h2 {
+  width: fit-content;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #d3d3d3;
+  font-size: 1.12em;
+  font-weight: 600;
+}
+
+.guide-intro {
+  margin: clamp(2px, .25vh, 4px) 0 0;
+}
+
+.guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, .6vh, 8px);
+  margin: clamp(3px, .4vh, 5px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-step {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, .7vw, 8px);
+  color: #2a2a2a;
+}
+
+.gesture-frame {
+  display: block;
+  flex: 0 0 clamp(24px, 3.6vh, 38px);
+  width: clamp(24px, 3.6vh, 38px);
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background: transparent;
+}
+
+.gesture-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: clamp(2px, .35vh, 4px);
+  object-fit: contain;
+}
+
+.guide-step p {
+  margin: 0;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.12;
+}
+
+.museum-label h1 { font-size: clamp(14px, 7cqw, 22px); }
+.museum-label h2 { font-size: clamp(9px, 5cqw, 16px); }
+.museum-label p { font-size: clamp(8px, 4.4cqw, 14px); }
+.museum-label .subtitle,
+.museum-label .collection { font-size: clamp(8px, 3.6cqw, 11px); }
+
+.label-footer {
+  margin-top: clamp(4px, .55vh, 7px);
+}
+
+.label-footer p {
+  margin: 0;
+}
+
+.label-footer p + p {
+  margin-top: clamp(2px, .25vh, 4px);
+}
+
+.painting-frame {
+  position: relative;
+  flex: 0 0 auto;
+  height: 90vh;
+  width: auto;
+  aspect-ratio: 65.5 / 130.1;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 0 8px 24px rgba(34, 30, 25, .1);
+}
+
+.painting {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 0;
+  background: #e8dcc8;
+}
+
+.ink-mask-definitions {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.painting-base,
+.painting-reveal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.painting-base { filter: grayscale(1) opacity(.35) contrast(.85); }
+
+.painting-reveal {
+  opacity: 1;
+  filter: saturate(.35) contrast(.92);
+  mask-image: url("#painting-ink-mask");
+  -webkit-mask-image: url("#painting-ink-mask");
+  mask-mode: luminance;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  transition: filter 1.8s ease-in-out;
+}
+
+.mist-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: .6;
+  background: rgba(238, 231, 211, .58);
+  backdrop-filter: blur(3.5px);
+  -webkit-backdrop-filter: blur(3.5px);
+  transition:
+    opacity 1.8s ease-in-out,
+    backdrop-filter 1.8s ease-in-out,
+    -webkit-backdrop-filter 1.8s ease-in-out;
+}
+
+.ink-blob {
+  opacity: 0;
+  transform: scale(var(--ink-start-scale, .35));
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity var(--ink-duration, 1800ms) ease-in-out var(--ink-delay, 0ms),
+    transform var(--ink-duration, 1800ms) ease-in-out var(--ink-delay, 0ms);
+}
+
+.ink-region.is-visible .ink-blob {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.ink-region.is-expanding .ink-blob {
+  transform: scale(var(--ink-expand-scale, 1));
+  transition-duration: var(--ink-expansion-duration, 4800ms);
+  transition-delay: 0ms;
+  transition-timing-function: ease-in-out;
+}
+
+.fallback-painting {
+  position: absolute;
+  inset: 45% 10% auto;
+  z-index: 3;
+  padding: 1rem;
+  color: #24231f;
+  background: #f3edddcc;
+  text-align: center;
+}
+
+.verses {
+  position: absolute;
+  z-index: 6;
+  top: 5.5%;
+  left: 8%;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: .08rem;
+  width: calc(4 * 1.7rem + 3 * .08rem);
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.verse-line {
+  display: block;
+  flex: 0 0 1.7rem;
+  width: 1.7rem;
+  height: auto;
+  margin: 0;
+  color: #373229;
+  font: clamp(1.05rem, 4vh, 1.48rem)/1.5 Calligraphy, "Noto Serif TC", serif;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  text-align: start;
+  letter-spacing: -.04em;
+  text-shadow: 0 0 8px rgba(240, 232, 215, .85);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.verse-line.is-entering { animation: verseFadeIn 1.2s ease-out forwards; }
+
+.interactive-word {
+  display: inline-block;
+  border-radius: .2em;
+  transition: color 140ms ease, text-shadow 140ms ease, transform 140ms ease;
+  transform-origin: center;
+}
+
+.interactive-word.is-hovered {
+  color: #70542d;
+  text-shadow: 0 0 9px rgba(255, 246, 222, 1), 0 0 16px rgba(225, 190, 125, .8);
+  transform: scale(1.15);
+}
+
+.interactive-word.is-highlighted {
+  color: #96651d;
+  text-shadow: 0 0 15px rgba(245, 196, 94, .95), 0 0 11px rgba(255, 246, 222, 1);
+  animation: word-highlight 650ms ease-out;
+}
+
+@keyframes verseFadeIn {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes word-highlight {
+  50% { transform: scale(1.15); }
+}
+
+.painting-points {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.ending-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10000;
+  background: #e8dcc8;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ending-fade-duration, 1500ms) ease-in-out;
+}
+
+.ending-overlay.is-ending { opacity: 1; }
+.ending-overlay.is-returning { transition-duration: 700ms; }
+
+.hand-cursor-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+}
+
+.hand-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 13.5px;
+  height: 13.5px;
+  border: none;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(230, 72, 48, .32) 0%,
+    rgba(230, 72, 48, .16) 52%,
+    transparent 100%
+  );
+  opacity: 1;
+  transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
+  will-change: transform;
+  transition: opacity 120ms ease;
+}
+
+.hand-cursor.is-prepinching {
+  opacity: .78;
+}
+
+.hand-cursor.is-pinching {
+  opacity: .92;
+}
+
+.painting-point {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 232, 173, .9);
+  border-radius: 50%;
+  background: rgba(255, 232, 173, .26);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.6);
+}
+
+.painting-point.is-highlighted { animation: point-pulse 1.6s ease-out; }
+
+@keyframes point-pulse {
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.65);
+    box-shadow: 0 0 12px 6px rgba(255, 219, 133, .9), 0 0 32px 16px rgba(255, 198, 83, .62);
+  }
+  58% {
+    opacity: .9;
+    transform: translate(-50%, -50%) scale(1.25);
+    box-shadow: 0 0 10px 5px rgba(255, 219, 133, .65), 0 0 24px 12px rgba(255, 198, 83, .38);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(.8);
+    box-shadow: 0 0 0 rgba(255, 219, 133, 0);
+  }
+}
+
+.seal {
+  position: absolute;
+  top: calc(100% + .35rem);
+  left: -.6rem;
+  display: block;
+  width: 1.7rem;
+  height: auto;
+  opacity: 0;
+}
+
+#gesture-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+#camera-video { display: none !important; }
+
+@media (max-width: 900px) {
+  .stage { gap: clamp(2rem, 6vw, 4rem); }
+  .museum-label { flex-basis: 300px; width: clamp(230px, 34vw, 300px); }
+  .painting-frame { height: 86vh; }
+}
+
+@media (max-width: 640px) {
+  .stage { gap: .8rem; padding: 1vh 1vw; }
+  .museum-label {
+    flex: 0 1 44vw;
+    width: 44vw;
+    min-width: 0;
+    margin-bottom: 5vh;
+    padding: 5px;
+    font-size: clamp(8px, 2vw, 11px);
+  }
+  .guide-steps { gap: clamp(4px, .5vh, 6px); }
+  .gesture-frame {
+    flex-basis: clamp(24px, 3.4vh, 32px);
+    width: clamp(24px, 3.4vh, 32px);
+  }
+  .painting-frame { height: min(80vh, calc(48vw * 130.1 / 65.5)); }
+}

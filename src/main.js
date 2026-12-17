@@ -1,0 +1,134 @@
+import { assets } from './config/assets.js';
+import { EventBus } from './core/eventBus.js';
+import { StateMachine } from './core/stateMachine.js';
+import { GestureInterpreter } from './core/gestureInterpreter.js';
+import { HandTracker } from './core/handTracker.js';
+import { tuning } from './config/tuning.js';
+import { DebugOverlay } from './ui/debugOverlay.js';
+import { registerEffects } from './effects/registry.js';
+import './style.css';
+
+const byId = (id) => document.getElementById(id);
+const elements = {
+  frame: byId('painting-frame'),
+  painting: byId('painting'),
+  paintingBase: byId('painting-base'),
+  paintingReveal: byId('painting-reveal'),
+  mistOverlay: byId('mist-overlay'),
+  canvas: byId('gesture-canvas'),
+  video: byId('camera-video'),
+  paintingPoints: byId('painting-points'),
+  endingOverlay: byId('ending-overlay'),
+  handCursors: byId('hand-cursors'),
+  seal: byId('seal'),
+  verses: byId('verses'),
+  inkMaskLayers: byId('ink-mask-layers'),
+};
+
+const eventBus = new EventBus();
+const machine = new StateMachine(eventBus, {
+  getWordAtPoint: (x, y) => {
+    const matches = [];
+    for (const element of elements.verses.querySelectorAll('.interactive-word')) {
+      const rect = element.getBoundingClientRect();
+      const padding = tuning.wordHitPadding;
+      if (x >= rect.left - padding && x <= rect.right + padding
+        && y >= rect.top - padding && y <= rect.bottom + padding) {
+        matches.push({
+          word: element.dataset.interactiveWord,
+          verse: Number(element.dataset.verseIndex),
+          distance: Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2)),
+        });
+      }
+    }
+    return matches.sort((left, right) => left.distance - right.distance)[0] ?? null;
+  },
+});
+const interpreter = new GestureInterpreter((signal) => {
+  machine.handle(signal);
+}, () => machine.stage);
+const debugOverlay = new DebugOverlay({
+  canvas: elements.canvas,
+  cursorLayer: elements.handCursors,
+  frame: elements.frame,
+  verses: elements.verses,
+});
+registerEffects(eventBus, machine, elements);
+eventBus.on('session:reset', () => interpreter.reset());
+
+function resizeCanvas() {
+  elements.canvas.width = window.innerWidth;
+  elements.canvas.height = window.innerHeight;
+  elements.canvas.style.width = '100vw';
+  elements.canvas.style.height = '100vh';
+  elements.canvas.getContext('2d').setTransform(1, 0, 0, 1, 0, 0);
+  debugOverlay.draw();
+}
+
+let tracker;
+let frameCount = 0;
+let fpsStarted = performance.now();
+let fps = 0;
+
+async function startCamera() {
+  try {
+    tracker = new HandTracker({
+      video: elements.video,
+      onFrame: (hands, timestamp) => {
+        interpreter.observeFrame(hands, timestamp);
+        frameCount += 1;
+        if (timestamp - fpsStarted >= 1000) {
+          fps = frameCount * 1000 / (timestamp - fpsStarted);
+          frameCount = 0;
+          fpsStarted = timestamp;
+        }
+        debugOverlay.update({ hands, fps, state: machine });
+      },
+    });
+    await tracker.start();
+  } catch (error) {
+    tracker?.stop();
+    tracker = null;
+    console.error('Unable to start MediaPipe hand tracking:', error);
+  }
+}
+
+function animate(now) {
+  machine.tick(now);
+  if (!tracker) debugOverlay.update({ hands: [], fps: 0, state: machine });
+  requestAnimationFrame(animate);
+}
+
+const paintingImage = new Image();
+paintingImage.onload = () => {
+  elements.paintingBase.src = assets.painting;
+  elements.paintingReveal.src = assets.painting;
+  elements.painting.querySelector('.fallback-painting').hidden = true;
+};
+paintingImage.onerror = () => {
+  elements.painting.querySelector('.fallback-painting').hidden = false;
+  console.warn(`Painting asset is missing: ${assets.painting}`);
+};
+paintingImage.src = assets.painting;
+
+const sealImage = new Image();
+sealImage.onload = () => { elements.seal.src = assets.seal; };
+sealImage.onerror = () => {
+  elements.seal.hidden = true;
+  console.warn(`Seal asset is missing: ${assets.seal}`);
+};
+sealImage.src = assets.seal;
+
+const font = new FontFace('Calligraphy', `url("${assets.calligraphy}")`);
+font.load().then((loadedFont) => document.fonts.add(loadedFont)).catch((error) => {
+  console.warn('Calligraphy font unavailable; using the system serif font.', error);
+});
+
+window.addEventListener('keydown', (event) => {
+  if (event.key.toLowerCase() === 'd') debugOverlay.setEnabled(!debugOverlay.debug);
+});
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+startCamera();
+requestAnimationFrame(animate);
