@@ -1,47 +1,141 @@
 # 美術與效果交接
 
-主畫面為橫版模擬美術館展牆：左側 Museum Label 展牌，中間偏右為 90vh 直式機台；詩句直接題寫在機台畫作左上區域。
+## 目前實作
 
-## 素材
+主畫面為橫版美術館展牆：左側 Museum Label 展牌固定不變，中間偏右為直式畫作機台，詩句會依題詩進度顯示在畫作左上區域。
 
-將畫作、印章與書法字體放進 `public/assets/`，檔名分別使用 `painting.png`、`seal.png`、`calligraphy.ttf`。素材位置集中在 `src/config/assets.js`。缺少畫作或字體時會退回底色提示或系統襯線字；缺少印章時不會顯示替代紅框。`seal.png` 本身不加背景或外框，只依握拳蓋章進度調整透明度。
+目前手勢、辨識、事件與視覺效果已串接完成：
 
-相機辨識另需本機 `public/models/gesture_recognizer.task`；`npm install` 會把 MediaPipe 套件附帶的 WASM 複製到 `public/wasm/`。頁面載入後會立即請求相機權限並啟動追蹤，請使用 localhost 或 HTTPS。
+- 相機啟動與 MediaPipe 追蹤：`src/core/handTracker.js`
+- 題詩手勢解讀：`src/core/gestureInterpreter.js`
+- 狀態與詞彙／蓋章規則：`src/core/stateMachine.js`
+- 詩句、墨暈、印章與淡出效果：`src/effects/registry.js`
+- 除錯疊圖：`src/ui/debugOverlay.js`
 
-## 事件與效果替換
+體驗入口為 `index.html`；啟動邏輯集中在 `src/main.js`。
 
-| 事件 | 時機 | Payload |
-| --- | --- | --- |
-| `stage:change` | 狀態機切換階段 | `{ from, to }` |
-| `hand:enter` / `hand:leave` | 手部數量由 0 變為非 0／回到 0 | `{ count }` |
-| `verse:inscribed` | 題詩手勢成功 | `{ index }`（0–3） |
-| `word:pinched` | 捏合命中詞彙且冷卻結束 | `{ verseIndex, word }` |
-| `seal:progress` | 握拳進度更新 | `{ progress }`（0–1） |
-| `seal:stamped` | 蓋章成功 | `{}` |
-| `session:reset` | 重置或收尾計時完成 | `{}` |
+## 素材交接
 
-`src/effects/registry.js` 訂閱事件並呼叫 `effects` 掛點。目前為模擬效果；正式視覺或聲音可替換這些函式，不需改動手勢判定。例如：
+素材路徑集中於 `src/config/assets.js`：
+
+| 用途 | 預期檔案 |
+| --- | --- |
+| 畫作 | `public/assets/painting.png` |
+| 印章 | `public/assets/seal.png` |
+| 書法字型 | `public/assets/calligraphy.ttf` |
+| 手勢示意圖 | `public/assets/gestures/gesture1.png` 至 `gesture4.png` |
+| 手勢模型 | `public/models/gesture_recognizer.task` |
+| WASM | `public/wasm/` |
+
+缺少畫作時會顯示文字提示；缺少字型時會退回系統襯線字。缺少印章時 `seal` 元素會隱藏，不會產生替代紅框或背景。印章本身只由握拳進度切換透明度。
+
+相機啟動會優先嘗試 GPU，失敗後退回 CPU。相機需在 localhost 或 HTTPS 環境取得權限；開啟失敗時會在 console 顯示錯誤，目前不包含無相機模擬模式。
+
+## 手勢與閾值
+
+`src/config/tuning.js` 集中調整手勢與互動參數。重要值包括：
+
+- 題詩手勢冷卻：`cooldownMs`
+- 握拳蓋章時間：`fistHoldMs`
+- 握拳放開後回復時間：`fistReleaseRecoveryMs`
+- 蓋章後顯示／淡出時間：`stampedDurationMs`、`stampedFadeOutMs`
+- 捏合進入／離開／預捏合比例：`pinchEnterRatio`、`pinchLeaveRatio`、`pinchPrepareRatio`
+- 詞彙命中容差與冷卻：`wordHitPadding`、`wordCooldownMs`
+- 游標 comfort zone：`cursorComfortZone`
+
+四個題詩階段實際判定方式：
+
+1. `VERSE_1`：掌心朝下後持續約 200 ms，再偵測手掌向下移動。
+2. `VERSE_2`：拇指與四指尖距離、指尖聚合與伸展條件符合，維持約 350 ms。
+3. `VERSE_3`：食指軌跡依序完成向右、向左下、向右的 Z 筆畫；限時 4 秒。
+4. `VERSE_4`：拇指與食指保持伸直，其他三指捲曲並符合 Smile-L 角度與張開比例，維持約 300 ms。
+
+模型類別、手勢階段名稱位於 `src/config/gestures.js`；這組配置目前供測試與解讀層使用，不應直接替換成舊版手勢名稱而未同步修改 `gestureInterpreter.js` 判定。
+
+## 詞彙與畫中位置
+
+在 `src/config/verses.js` 修改四句詩。
+
+在 `src/config/words.js` 修改：
+
+- 詞彙文字與所屬詩句
+- 畫中圓點的相對座標 `paintingPoint: { x, y }`
+
+文字與詞彙 DOM 由詩句渲染邏輯自動配對，不需手動設定詞彙命中半徑。游標位置目前來自鏡像後的掌心基準點 MediaPipe landmark 9，而不是已鎖定的食指指尖 8；捏合比例另使用拇指與食指距離。
+
+重疊詞彙採距離判定：會在全視窗座標計算指尖／游標落入的詞彙方框，再選 DOM 中心距離最近者。
+
+## 潑墨與霧氣
+
+墨暈區域位於 `src/config/revealRegions.js`。每個階段可設定：
+
+- `blobs`：主墨暈位置、半徑、旋轉、延遲、持續時間與起始比例
+- `finishBlobs`：第四句後補入的墨暈
+- `expansionDelay`／`expansionDuration`／`expansionScale`：大面積補色遮罩
+
+霧氣與濾鏡外觀位於 `src/effects/registry.js` 的 `stageAppearance`：
 
 ```js
-export const effects = {
-  onVerseInscribed(index) {
-    window.visuals?.showVerse(index);
-  },
-  onWordPinched(verseIndex, word) {
-    window.audio?.playWord(verseIndex, word);
-  },
-  onSealProgress(progress) {},
-  onSealStamped() {},
-  onReset() {},
-};
+IDLE → 每句依序
+mist 0.60 → 0.45 → 0.30 → 0.15 → 0.05
+saturation 0.35 → ... → 1
+contrast 0.92 → ... → 1
 ```
 
-實際接入時把掛點內的範例呼叫換成團隊的視覺／音效實作，事件由 `registerEffects` 統一訂閱。
+墨暈採 `feTurbulence` + `feDisplacementMap` 製作不規則邊緣，使用 `mask` 裁切畫作揭示層。重置時會移除所有墨暈、詩句與詞彙高亮。
 
-## 互動與除錯
+## 事件交接
 
-展牌固定顯示完整互動導覽。依序做出四種題詩手勢後，畫作左上依序顯示四句直行；詩句容器固定預留四行位置，印章置於第四句下方留白處。每句題詩觸發不同景物區域的多組 SVG 潑墨斑塊，分別以大小、旋轉、暈染速度及延遲差呈現不規則擴散；第四句後以超出畫布邊界的柔和滿版遮罩補齊角落。霧氣與彩色層的飽和度／對比度依階段平滑遞減／提升。重置會移除所有墨暈遮罩並還原初始畫面。捏合左上放大的詩句詞彙，可讓畫作對應位置的圓點發光；命中區由詞彙 DOM 的 `getBoundingClientRect()` 決定，使用全視窗座標並加上命中容差，觸發冷卻為 1.5 秒。握拳未完成便放開時，印章進度立即歸零。按 `D` 可切換畫面除錯疊圖；狀態及互動事件記錄在瀏覽器開發者工具 console，不顯示 toast 或進度條。
+主要事件如下：
 
-## 調整詞彙與圓點位置
+| 事件 | Payload | 交接用途 |
+| --- | --- | --- |
+| `stage:change` | `{ from, to }` | 切換介面或驅動展演燈光 |
+| `hand:enter` / `hand:leave` | `{ count }` | 人數／相機互動狀態 |
+| `verse:inscribed` | `{ index }` | 題詩完成時觸發視覺或音效 |
+| `word:hover` | `{ word }` | 詩詞 hover 高亮 |
+| `word:pinched` | `{ verseIndex, word }` | 詞彙捏合事件 |
+| `seal:progress` | `{ progress }` | 印章透明度／蓋章進度 |
+| `seal:stamped` | `{}` | 完成蓋章 |
+| `session:ending` | `{ durationMs }` | 結束淡出 |
+| `session:reset` | `{}` | 重置 |
 
-在 `src/config/words.js` 修改詞彙與詩句的對應，以及 `paintingPoint` 的畫幅 0–1 相對座標。捏合命中區隨詩句詞彙 DOM 排版，不需要手動配置畫作座標或半徑。手勢穩定時間、捏合遲滯、冷卻與握拳蓋章時間位於 `src/config/tuning.js`。
+事件由 `registerEffects(bus, stateMachine, elements)` 統一訂閱。若要接正式視覺或音效，可保留 state machine 與 EventBus，只修改：
+
+- `src/effects/registry.js` 的 `effects` 掛點與視覺函式
+- `src/config/` 中的素材與參數
+- `index.html` 的展牌文案或示意圖
+
+狀態流程為：
+
+```text
+IDLE → VERSE_1 → VERSE_2 → VERSE_3 → VERSE_4
+     → INTERACT → SEALING → STAMPED → IDLE
+```
+
+## 除錯
+
+- 按 `D` 顯示／隱藏除錯疊圖。
+- 除錯疊圖會顯示手部游標、手勢名稱、狀態與 FPS。
+- 題詩、捏合、蓋章與狀態事件記錄在 console；格式為 `[Event] 事件名稱`。
+- `src/config/tuning.js` 的 `debug.showHitAreas` 可保留詞彙／游標除錯設定，但目前主要除錯切換由 `DebugOverlay` 控制。
+
+## 驗證方式
+
+```sh
+npm install
+npm test
+npm run build
+npm run dev
+```
+
+針對實機驗證至少確認：
+
+1. Chrome 使用 localhost 或 HTTPS，並允許相機權限。
+2. GPU MediaPipe 失敗時能自動退回 CPU。
+3. 四個題詩手勢依序觸發且不會跨階段誤觸發。
+4. 詩句詞彙捏合只觸發一次，放開後才能再次觸發。
+5. 握拳進度維持到 3 秒後蓋章；放開後進度立即歸零。
+6. 蓋章後印章保持約 3 秒，再淡出約 1.5 秒回待機。
+7. 重置後不殘留墨暈、詩句、印章或詞彙冷卻。
+8. `D` 除錯模式不影響正式互動流程。
