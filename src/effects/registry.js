@@ -1,6 +1,7 @@
 import { verseLines } from '../config/verses.js';
 import { words } from '../config/words.js';
 import { revealRegions } from '../config/revealRegions.js';
+import { playWordSound } from './audio.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const stageAppearance = {
@@ -15,11 +16,11 @@ const stageAppearance = {
 };
 
 export const effects = {
-  onVerseInscribed() {},
-  onWordPinched() {},
-  onSealProgress() {},
-  onSealStamped() {},
-  onReset() {},
+  onVerseInscribed() { },
+  onWordPinched() { },
+  onSealProgress() { },
+  onSealStamped() { },
+  onReset() { },
 };
 
 export function registerEffects(bus, stateMachine, elements) {
@@ -28,6 +29,50 @@ export function registerEffects(bus, stateMachine, elements) {
   const inkLayers = new Map();
   const inkEntranceFrames = new Set();
   const inkExpansionTimeouts = new Map();
+  const wordEffectElements = new Map();
+  const wordEffectStyles = {
+    '雲': { className: 'cloud' },
+    '松': { className: 'pine' },
+    '幽人': { className: 'hermit' },
+    '夜閣': { className: 'pavilion' },
+    '奚僮': { className: 'attendant' },
+    '假寐': { className: 'sleep' },
+    '黑甜鄉': { className: 'dream' },
+  };
+
+
+  const triggerWordEffect = (word, verseIndex) => {
+    const config = wordEffectStyles[word];
+    if (!config || !elements.wordEffects) return;
+
+    let effect = wordEffectElements.get(word);
+
+    if (!effect) {
+      const wordConfig = words.find(
+        (item) => item.word === word && item.verse === verseIndex
+      );
+      if (!wordConfig) return;
+
+      effect = document.createElement('div');
+      effect.className = `word-effect word-effect--${config.className}`;
+
+      effect.style.left = `${wordConfig.paintingPoint.x * 100}%`;
+      effect.style.top = `${wordConfig.paintingPoint.y * 100}%`;
+
+      elements.wordEffects.append(effect);
+      wordEffectElements.set(word, effect);
+    }
+
+    // 強制取消舊動畫，再重新播放
+    effect.classList.remove('is-replaying');
+    effect.style.animation = 'none';
+    void effect.offsetHeight;
+    effect.style.animation = '';
+    effect.classList.add('is-replaying');
+
+    playWordSound(word);
+  };
+
   let hoveredWordElement = null;
   const scheduleEntrance = (element) => {
     requestAnimationFrame(() => requestAnimationFrame(() => element.classList.add('is-entering')));
@@ -167,6 +212,7 @@ export function registerEffects(bus, stateMachine, elements) {
   });
   bus.on('word:pinched', ({ verseIndex, word }) => {
     effects.onWordPinched(verseIndex, word);
+    triggerWordEffect(word, verseIndex);
     const wordElement = [...elements.verses.querySelectorAll('.interactive-word')]
       .find((element) => element.dataset.interactiveWord === word);
     const point = [...elements.paintingPoints.querySelectorAll('.painting-point')]
@@ -202,6 +248,8 @@ export function registerEffects(bus, stateMachine, elements) {
     effects.onReset();
     clearHighlights();
     clearInkRegions();
+    wordEffectElements.clear();
+    elements.wordEffects.replaceChildren();
     for (const verse of renderedVerses.values()) verse.remove();
     renderedVerses.clear();
     elements.seal.style.transition = 'none';
