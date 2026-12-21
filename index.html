@@ -1,101 +1,90 @@
 <!doctype html>
 <html lang="zh-Hant">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#d8d4cc" />
-    <title>詩中有畫｜手勢互動原型</title>
-  </head>
-  <body>
-    <main id="stage" class="stage">
-      <aside class="museum-label" aria-labelledby="artwork-title">
-        <header class="label-header">
-          <h1 id="artwork-title">詩中有畫</h1>
-          <p class="subtitle">明 唐寅《山水》軸</p>
-          <p class="collection">國立故宮博物院藏（65.5 × 130.1 cm）</p>
-        </header>
-        <p class="label-description">原作包含唐寅自題與乾隆御題，本互動展品將題跋隱藏，由觀展者透過手勢親自題詩。</p>
-        <section class="label-guide" aria-labelledby="guide-title">
-          <h2 id="guide-title">互動流程</h2>
-          <p class="guide-intro">請於鏡頭前依序比出手勢，喚醒四句詩：</p>
-          <ol class="guide-steps" aria-label="互動步驟">
-            <li class="guide-step">
-              <span class="gesture-frame"><img src="./assets/gestures/gesture1.png" alt="" /></span>
-              <p>一、掌心朝下，緩緩下移</p>
-            </li>
-            <li class="guide-step">
-              <span class="gesture-frame"><img src="./assets/gestures/gesture2.png" alt="" /></span>
-              <p>二、四指併攏，輕捏拇指</p>
-            </li>
-            <li class="guide-step">
-              <span class="gesture-frame"><img src="./assets/gestures/gesture3.png" alt="" /></span>
-              <p>三、於空中輕劃 Z 字</p>
-            </li>
-            <li class="guide-step">
-              <span class="gesture-frame"><img src="./assets/gestures/gesture4.png" alt="" /></span>
-              <p>四、虎口朝上，展指比 7</p>
-            </li>
-          </ol>
-        </section>
-        <div class="label-footer">
-          <p>詩成後，可輕捏詩詞觸發畫中呼應。</p>
-          <p>握拳維持三秒可鈐印落款，結束體驗。</p>
-        </div>
-      </aside>
 
-      <section id="painting-frame" class="painting-frame" aria-label="唐寅《山水》互動畫作">
-        <div id="painting" class="painting">
-          <svg class="ink-mask-definitions" aria-hidden="true" focusable="false">
-            <defs>
-              <filter id="ink-displacement" x="-20%" y="-20%" width="140%" height="140%">
-                <feTurbulence
-                  type="fractalNoise"
-                  baseFrequency="16"
-                  numOctaves="2"
-                  seed="7"
-                  result="inkNoise"
-                />
-                <feDisplacementMap
-                  in="SourceGraphic"
-                  in2="inkNoise"
-                  scale=".055"
-                  xChannelSelector="R"
-                  yChannelSelector="G"
-                  result="roughInk"
-                />
-                <feGaussianBlur in="roughInk" stdDeviation=".0025" />
-              </filter>
-              <mask
-                id="painting-ink-mask"
-                maskUnits="objectBoundingBox"
-                maskContentUnits="objectBoundingBox"
-                mask-type="luminance"
-                x="0"
-                y="0"
-                width="1"
-                height="1"
-              >
-                <rect x="0" y="0" width="1" height="1" fill="black" />
-                <g id="ink-mask-layers"></g>
-              </mask>
-            </defs>
-          </svg>
-          <div class="fallback-painting" hidden>請將畫作素材放入 public/assets/painting.png</div>
-          <img id="painting-base" class="painting-base" alt="" />
-          <img id="painting-reveal" class="painting-reveal" alt="" />
-          <div id="mist-overlay" class="mist-overlay" aria-hidden="true"></div>
-          <div id="verses" class="verses" aria-label="題寫詩句" aria-live="polite">
-            <img id="seal" class="seal" alt="印章" />
-          </div>
-          <div id="painting-points" class="painting-points" aria-hidden="true"></div>
-          <div id="ending-overlay" class="ending-overlay" aria-hidden="true"></div>
-          <div id="hand-cursors" class="hand-cursor-layer" aria-hidden="true"></div>
-          <canvas id="gesture-canvas" aria-label="手勢與除錯資訊"></canvas>
-        </div>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#d8d4cc" />
+  <title>詩中有畫｜手勢互動原型</title>
+</head>
+
+<body>
+  <main id="stage" class="stage">
+    <aside class="museum-label" aria-labelledby="artwork-title">
+      <header class="label-header">
+        <h1 id="artwork-title">詩中有畫</h1>
+        <p class="subtitle">明 唐寅《山水》軸</p>
+        <p class="collection">國立故宮博物院藏（65.5 × 130.1 cm）</p>
+      </header>
+      <p class="label-description">原作包含唐寅自題與乾隆御題，本互動展品將題跋隱藏，由觀展者透過手勢親自題詩。</p>
+      <section class="label-guide" aria-labelledby="guide-title">
+        <h2 id="guide-title">互動流程</h2>
+        <p class="guide-intro">請於鏡頭前依序比出手勢，喚醒四句詩：</p>
+        <ol class="guide-steps" aria-label="互動步驟">
+          <li class="guide-step">
+            <span class="gesture-frame"><img src="./assets/gestures/gesture1.png" alt="" /></span>
+            <p>一、掌心朝下，緩緩下移</p>
+          </li>
+          <li class="guide-step">
+            <span class="gesture-frame"><img src="./assets/gestures/gesture2.png" alt="" /></span>
+            <p>二、四指併攏，輕捏拇指</p>
+          </li>
+          <li class="guide-step">
+            <span class="gesture-frame"><img src="./assets/gestures/gesture3.png" alt="" /></span>
+            <p>三、於空中輕劃 Z 字</p>
+          </li>
+          <li class="guide-step">
+            <span class="gesture-frame"><img src="./assets/gestures/gesture4.png" alt="" /></span>
+            <p>四、虎口朝上，展指比 7</p>
+          </li>
+        </ol>
       </section>
+      <div class="label-footer">
+        <p>詩成後，可輕捏詩詞觸發畫中呼應。</p>
+        <p>握拳維持三秒可鈐印落款，結束體驗。</p>
+      </div>
+    </aside>
 
-      <video id="camera-video" autoplay playsinline muted hidden></video>
-    </main>
-    <script type="module" src="./src/main.js"></script>
-  </body>
+    <section id="painting-frame" class="painting-frame" aria-label="唐寅《山水》互動畫作">
+      <div id="painting" class="painting">
+        <svg class="ink-mask-definitions" aria-hidden="true" focusable="false">
+          <defs>
+            <filter id="ink-displacement" x="-20%" y="-20%" width="140%" height="140%">
+              <feTurbulence type="fractalNoise" baseFrequency="16" numOctaves="2" seed="7" result="inkNoise" />
+              <feDisplacementMap in="SourceGraphic" in2="inkNoise" scale=".055" xChannelSelector="R"
+                yChannelSelector="G" result="roughInk" />
+              <feGaussianBlur in="roughInk" stdDeviation=".0025" />
+            </filter>
+            <mask id="painting-ink-mask" maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox"
+              mask-type="luminance" x="0" y="0" width="1" height="1">
+              <rect x="0" y="0" width="1" height="1" fill="black" />
+              <g id="ink-mask-layers"></g>
+            </mask>
+          </defs>
+        </svg>
+        <div class="fallback-painting" hidden>請將畫作素材放入 public/assets/painting.png</div>
+        <img id="painting-base" class="painting-base" alt="" />
+        <img id="painting-reveal" class="painting-reveal" alt="" />
+        <div id="mist-overlay" class="mist-overlay" aria-hidden="true"></div>
+        <div id="verses" class="verses" aria-label="題寫詩句" aria-live="polite">
+          <img id="seal" class="seal" alt="印章" />
+        </div>
+        <div id="painting-points" class="painting-points" aria-hidden="true"></div>
+        <div id="word-effects" class="word-effects" aria-hidden="true"></div>
+
+        <button id="audio-toggle" class="audio-toggle" type="button">
+          開啟音效
+        </button>
+        <div id="word-effects" class="word-effects" aria-hidden="true"></div>
+        <div id="ending-overlay" class="ending-overlay" aria-hidden="true"></div>
+        <div id="hand-cursors" class="hand-cursor-layer" aria-hidden="true"></div>
+        <canvas id="gesture-canvas" aria-label="手勢與除錯資訊"></canvas>
+      </div>
+    </section>
+
+    <video id="camera-video" autoplay playsinline muted hidden></video>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+
 </html>
