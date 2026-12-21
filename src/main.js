@@ -7,6 +7,7 @@ import { tuning } from './config/tuning.js';
 import { DebugOverlay } from './ui/debugOverlay.js';
 import { registerEffects } from './effects/registry.js';
 import './style.css';
+import { setupAudioButton } from './effects/audio.js';
 
 const byId = (id) => document.getElementById(id);
 const elements = {
@@ -23,6 +24,9 @@ const elements = {
   seal: byId('seal'),
   verses: byId('verses'),
   inkMaskLayers: byId('ink-mask-layers'),
+  wordEffects: byId('word-effects'),
+  audioToggle: byId('audio-toggle'),
+  wordEffects: byId('word-effects'),
 };
 
 const eventBus = new EventBus();
@@ -53,6 +57,7 @@ const debugOverlay = new DebugOverlay({
   frame: elements.frame,
   verses: elements.verses,
 });
+setupAudioButton(elements.audioToggle);
 registerEffects(eventBus, machine, elements);
 eventBus.on('session:reset', () => interpreter.reset());
 
