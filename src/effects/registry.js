@@ -75,8 +75,32 @@ export function registerEffects(bus, stateMachine, elements) {
     return brushCanvas;
   }).filter(Boolean);
   const inkGuideParticles = [];
+  const inkGuideBristles = [];
   const inkGuideGuides = [];
   const inkGuideBlooms = [];
+  const INK = {
+    stampSpacing: 2,
+    bristleSpacing: 4,
+    bristleCount: 6,
+    maxParticles: 1500,
+    maxBristles: 1200,
+    dustPerGuide: 70,
+  };
+  const smoothstep = (a, b, x) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const pressureAt = (t) => 0.4 + 0.6 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 0.6;
+  const hash1 = (n) => {
+    const s = Math.sin(n * 127.1) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  const noise1 = (x) => {
+    const i = Math.floor(x);
+    const f = x - i;
+    const u = f * f * (3 - 2 * f);
+    return hash1(i) * (1 - u) + hash1(i + 1) * u;
+  };
   let inkGuideFrame = null;
   let pineColorHoldTimeout;
   let pineColorFadeInFallback;
@@ -105,6 +129,7 @@ export function registerEffects(bus, stateMachine, elements) {
     if (inkGuideFrame !== null) cancelAnimationFrame(inkGuideFrame);
     inkGuideFrame = null;
     inkGuideParticles.length = 0;
+    inkGuideBristles.length = 0;
     inkGuideGuides.length = 0;
     inkGuideBlooms.length = 0;
     if (!inkGuideContext) return;
@@ -134,24 +159,38 @@ export function registerEffects(bus, stateMachine, elements) {
   };
 
   const addInkDab = (guide, distance, bornAt, isHead = false) => {
-    if (inkGuideParticles.length >= 400 || (!isHead && Math.random() < 0.045)) return;
+    if (inkGuideParticles.length >= INK.maxParticles || (!isHead && Math.random() < 0.045)) return;
     const point = pointOnInkGuide(guide.samples, distance);
     const jitter = isHead ? 0.8 : 1.5;
-    inkGuideParticles.push({
+    const t = distance / guide.length;
+    const wet = 1 - 0.65 * smoothstep(0.4, 1, t);
+    const lifetime = 440 + Math.random() * 180;
+    const size = guide.baseSize * pressureAt(t) * (0.85 + Math.random() * 0.3);
+    const particle = {
       x: point.x + (Math.random() - 0.5) * jitter,
       y: point.y + (Math.random() - 0.5) * jitter,
       angle: point.angle + (Math.random() - 0.5) * 0.45,
       bornAt,
-      lifetime: 600 + Math.random() * 200,
-      headSize: 18 + Math.random() * 6,
-      tailSize: 4 + Math.random() * 2,
-      alpha: 0.045 + Math.random() * 0.035,
+      lifetime,
+      size,
+      alpha: (0.09 + Math.random() * 0.06) * wet,
       brushIndex: Math.floor(Math.random() * inkGuideBrushes.length),
-    });
+    };
+    inkGuideParticles.push(particle);
+    if (Math.random() < 0.33 && inkGuideParticles.length < INK.maxParticles) {
+      inkGuideParticles.push({
+        ...particle,
+        lifetime: lifetime + 180,
+        size: size * 2.4,
+        alpha: 0.022 + Math.random() * 0.02,
+        isWaterHalo: true,
+      });
+    }
   };
 
   const addInkDust = (guide, distance, bornAt) => {
-    if (guide.dustEmitted >= 25 || inkGuideParticles.length >= 400) return;
+    if (guide.dustEmitted >= INK.dustPerGuide
+      || inkGuideParticles.length >= INK.maxParticles) return;
     guide.dustEmitted += 1;
     const point = pointOnInkGuide(guide.samples, distance);
     const drift = (Math.random() - 0.5) * 16;
@@ -160,19 +199,44 @@ export function registerEffects(bus, stateMachine, elements) {
       y: point.y + Math.sin(point.angle + Math.PI / 2) * drift,
       angle: Math.random() * Math.PI * 2,
       bornAt,
-      lifetime: 550 + Math.random() * 250,
-      headSize: 3 + Math.random() * 3,
-      tailSize: 1.5,
-      alpha: 0.025 + Math.random() * 0.035,
+      lifetime: 900 + Math.random() * 800,
+      size: 12 + Math.random() * 16,
+      alpha: 0.03 + Math.random() * 0.04,
       brushIndex: Math.floor(Math.random() * inkGuideBrushes.length),
-      driftX: (Math.random() - 0.5) * 14,
-      driftY: (Math.random() - 0.5) * 14,
-      curlAmplitude: 2 + Math.random() * 5,
+      driftX: (Math.random() - 0.5) * 36,
+      driftY: -6 - Math.random() * 18,
+      curlAmplitude: 10 + Math.random() * 18,
       curlPhase: Math.random() * Math.PI * 2,
       isDust: true,
     });
   };
 
+  const addDryBristles = (guide, distance, bornAt) => {
+    if (inkGuideBristles.length >= INK.maxBristles) return;
+    const t = distance / guide.length;
+    const dryness = 0.2 + 0.4 * t;
+    const point = pointOnInkGuide(guide.samples, distance);
+    const normalX = -Math.sin(point.angle);
+    const normalY = Math.cos(point.angle);
+
+    for (let index = 0; index < INK.bristleCount; index += 1) {
+      if (inkGuideBristles.length >= INK.maxBristles) break;
+      const ink = noise1(guide.seed + distance * 0.13 + index * 2.71);
+      if (ink < dryness) continue;
+      const sideOffset = (index - (INK.bristleCount - 1) / 2) * 2.1;
+      const alongJitter = (Math.random() - 0.5) * 8;
+      inkGuideBristles.push({
+        x: point.x + normalX * sideOffset + Math.cos(point.angle) * alongJitter,
+        y: point.y + normalY * sideOffset + Math.sin(point.angle) * alongJitter,
+        angle: point.angle + (Math.random() - 0.5) * 0.18,
+        length: 6 + Math.random() * 5,
+        width: 0.8 + Math.random() * 1.5,
+        alpha: 0.28 + ink * 0.3,
+        bornAt,
+        lifetime: 380 + Math.random() * 160,
+      });
+    }
+  };
   const drawInkGuide = (timestamp) => {
     inkGuideFrame = null;
     if (!inkGuideContext || !inkGuideBrushes.length) return;
@@ -180,6 +244,7 @@ export function registerEffects(bus, stateMachine, elements) {
     const paintingRect = fitInkGuideCanvas();
     if (!paintingRect.width || !paintingRect.height) {
       inkGuideParticles.length = 0;
+      inkGuideBristles.length = 0;
       inkGuideGuides.length = 0;
       inkGuideBlooms.length = 0;
       inkGuideContext.clearRect(0, 0, inkGuideCanvas.width, inkGuideCanvas.height);
@@ -193,57 +258,86 @@ export function registerEffects(bus, stateMachine, elements) {
         inkGuideParticles.splice(index, 1);
       }
     }
+    for (let index = inkGuideBristles.length - 1; index >= 0; index -= 1) {
+      if (timestamp - inkGuideBristles[index].bornAt >= inkGuideBristles[index].lifetime) {
+        inkGuideBristles.splice(index, 1);
+      }
+    }
 
     for (let index = inkGuideGuides.length - 1; index >= 0; index -= 1) {
       const guide = inkGuideGuides[index];
       const elapsed = timestamp - guide.startedAt;
-      const progress = Math.min(1, elapsed / guide.duration);
-      const easedProgress = 1 - ((1 - progress) ** 3);
+      const progress = Math.min(1, Math.max(0, elapsed / guide.duration));
+      const easedProgress = progress * progress * (3 - 2 * progress);
       const headDistance = guide.length * easedProgress;
+      const previousHeadDistance = guide.lastHeadDistance;
+      const headDistanceDelta = headDistance - previousHeadDistance;
+      const previousFrameTimestamp = guide.lastFrameTimestamp;
+      const frameDuration = timestamp - previousFrameTimestamp;
+      const stampTimeAt = (distance) => {
+        const ratio = headDistanceDelta > 0
+          ? Math.min(1, Math.max(0, (distance - previousHeadDistance) / headDistanceDelta))
+          : 1;
+        return previousFrameTimestamp + frameDuration * ratio;
+      };
 
       while (guide.nextStampDistance <= headDistance) {
-        addInkDab(guide, guide.nextStampDistance, timestamp);
+        const stampDistance = guide.nextStampDistance;
+        addInkDab(guide, stampDistance, stampTimeAt(stampDistance));
         guide.lastStampDistance = guide.nextStampDistance;
-        guide.nextStampDistance += 2.5;
+        guide.nextStampDistance += INK.stampSpacing;
       }
-      while (guide.nextDustDistance <= headDistance && guide.dustEmitted < 25) {
-        addInkDust(guide, guide.nextDustDistance, timestamp);
-        guide.nextDustDistance += Math.max(24, guide.length / 25);
+      while (guide.nextBristleDistance <= headDistance) {
+        const bristleDistance = guide.nextBristleDistance;
+        addDryBristles(guide, bristleDistance, stampTimeAt(bristleDistance));
+        guide.nextBristleDistance += INK.bristleSpacing;
+      }
+      while (guide.nextDustDistance <= headDistance
+        && guide.dustEmitted < INK.dustPerGuide) {
+        const dustDistance = guide.nextDustDistance;
+        addInkDust(guide, dustDistance, stampTimeAt(dustDistance));
+        guide.nextDustDistance += guide.length / INK.dustPerGuide;
       }
 
       if (progress >= 1) {
         if (guide.length - guide.lastStampDistance > 0.5) {
-          addInkDab(guide, guide.length, timestamp, true);
+          addInkDab(guide, guide.length, stampTimeAt(guide.length), true);
         }
-        inkGuideBlooms.push({
-          x: guide.x2,
-          y: guide.y2,
-          startedAt: timestamp,
-          lifetime: 700,
-          size: guide.bloomSize,
-          brushIndex: Math.floor(Math.random() * inkGuideBrushes.length),
-        });
+        for (let bloomIndex = 0; bloomIndex < 3; bloomIndex += 1) {
+          inkGuideBlooms.push({
+            x: guide.x2,
+            y: guide.y2,
+            startedAt: timestamp + bloomIndex * 80,
+            lifetime: 700 + bloomIndex * 220,
+            size: Math.max(90, guide.bloomSize) * (0.85 + bloomIndex * 0.3),
+            brushIndex: Math.floor(Math.random() * inkGuideBrushes.length),
+          });
+        }
         guide.onArrival();
         inkGuideGuides.splice(index, 1);
+      } else {
+        guide.lastHeadDistance = headDistance;
+        guide.lastFrameTimestamp = timestamp;
       }
     }
 
+    const pr = window.devicePixelRatio || 1;
     let remaining = 0;
     for (const particle of inkGuideParticles) {
       const age = timestamp - particle.bornAt;
       const lifeProgress = Math.min(1, age / particle.lifetime);
-      const remainingLife = 1 - lifeProgress;
-      const size = particle.tailSize + (particle.headSize - particle.tailSize) * remainingLife;
-      const drift = particle.isDust ? age / 1000 : 0;
+      const fade = (1 - lifeProgress * lifeProgress) * Math.min(1, age / 90);
+      const size = particle.isDust ? particle.size * (0.7 + 0.9 * lifeProgress) : particle.size;
+      const drift = particle.isDust ? lifeProgress : 0;
       const curl = particle.isDust
         ? Math.sin(drift * 4 + particle.curlPhase) * particle.curlAmplitude * drift
         : 0;
       const x = particle.x + (particle.driftX ?? 0) * drift - curl * Math.sin(particle.angle);
       const y = particle.y + (particle.driftY ?? 0) * drift + curl * Math.cos(particle.angle);
-      inkGuideContext.save();
-      inkGuideContext.globalAlpha = particle.alpha * remainingLife;
-      inkGuideContext.translate(x, y);
-      inkGuideContext.rotate(particle.angle);
+      const c = Math.cos(particle.angle);
+      const s = Math.sin(particle.angle);
+      inkGuideContext.setTransform(pr * c, pr * s, -pr * s, pr * c, pr * x, pr * y);
+      inkGuideContext.globalAlpha = particle.alpha * fade;
       inkGuideContext.drawImage(
         inkGuideBrushes[particle.brushIndex],
         -size / 2,
@@ -251,19 +345,40 @@ export function registerEffects(bus, stateMachine, elements) {
         size,
         size,
       );
-      inkGuideContext.restore();
       inkGuideParticles[remaining++] = particle;
     }
     inkGuideParticles.length = remaining;
 
+    inkGuideContext.setTransform(pr, 0, 0, pr, 0, 0);
+    inkGuideContext.lineCap = 'round';
+    let remainingBristles = 0;
+    for (const bristle of inkGuideBristles) {
+      const lifeProgress = Math.min(1, (timestamp - bristle.bornAt) / bristle.lifetime);
+      inkGuideContext.globalAlpha = bristle.alpha * (1 - lifeProgress * lifeProgress);
+      inkGuideContext.strokeStyle = 'rgb(48, 43, 37)';
+      inkGuideContext.lineWidth = bristle.width;
+      inkGuideContext.beginPath();
+      inkGuideContext.moveTo(bristle.x, bristle.y);
+      inkGuideContext.lineTo(
+        bristle.x + Math.cos(bristle.angle) * bristle.length,
+        bristle.y + Math.sin(bristle.angle) * bristle.length,
+      );
+      inkGuideContext.stroke();
+      inkGuideBristles[remainingBristles++] = bristle;
+    }
+    inkGuideBristles.length = remainingBristles;
+
     let bloomRemaining = 0;
     for (const bloom of inkGuideBlooms) {
+      if (timestamp < bloom.startedAt) {
+        inkGuideBlooms[bloomRemaining++] = bloom;
+        continue;
+      }
       const progress = (timestamp - bloom.startedAt) / bloom.lifetime;
       if (progress >= 1) continue;
       const easedProgress = progress * progress * (3 - 2 * progress);
       const size = bloom.size * (0.25 + easedProgress * 0.9);
-      inkGuideContext.save();
-      inkGuideContext.globalAlpha = 0.18 * (1 - easedProgress);
+      inkGuideContext.globalAlpha = 0.26 * (1 - easedProgress);
       inkGuideContext.drawImage(
         inkGuideBrushes[bloom.brushIndex],
         bloom.x - size / 2,
@@ -271,12 +386,13 @@ export function registerEffects(bus, stateMachine, elements) {
         size,
         size,
       );
-      inkGuideContext.restore();
       inkGuideBlooms[bloomRemaining++] = bloom;
     }
     inkGuideBlooms.length = bloomRemaining;
+    inkGuideContext.globalAlpha = 1;
 
-    if (inkGuideParticles.length || inkGuideGuides.length || inkGuideBlooms.length) {
+    if (inkGuideParticles.length || inkGuideBristles.length
+      || inkGuideGuides.length || inkGuideBlooms.length) {
       inkGuideFrame = requestAnimationFrame(drawInkGuide);
     } else {
       inkGuideContext.clearRect(0, 0, paintingRect.width, paintingRect.height);
@@ -317,7 +433,10 @@ export function registerEffects(bus, stateMachine, elements) {
         + 3 * inverse ** 2 * t * control1.y
         + 3 * inverse * t ** 2 * control2.y
         + t ** 3 * y2;
-      const wave = 13 * Math.sin(Math.PI * t) * Math.sin(2 * Math.PI * t + phase);
+      const wave = 22 * Math.sin(Math.PI * t) * (
+        Math.sin(2 * Math.PI * t + phase)
+        + 0.35 * Math.sin(4 * Math.PI * t + phase * 1.7)
+      );
       return { x: x + normalX * wave, y: y + normalY * wave };
     };
     const samples = [];
@@ -330,22 +449,26 @@ export function registerEffects(bus, stateMachine, elements) {
       }
       samples.push({ ...point, distance: length });
     }
+    const startedAt = performance.now();
     const guide = {
       samples,
       length,
       x2,
       y2,
-      startedAt: performance.now(),
-      duration: 1400,
-      nextStampDistance: 0,
+      startedAt,
+      duration: 1500,
+      seed: Math.random() * 1000,
+      baseSize: 30,
+      nextStampDistance: INK.stampSpacing,
+      nextBristleDistance: 0,
       lastStampDistance: 0,
-      nextDustDistance: Math.max(24, length / 25),
+      nextDustDistance: Math.max(8, length / INK.dustPerGuide),
       dustEmitted: 0,
+      lastHeadDistance: 0,
+      lastFrameTimestamp: startedAt,
       bloomSize: Math.max(targetRect.width, targetRect.height) * 1.15,
       onArrival,
     };
-    addInkDab(guide, 0, guide.startedAt, true);
-    guide.nextStampDistance = 2.5;
     inkGuideGuides.push(guide);
     fitInkGuideCanvas();
     if (inkGuideFrame === null) inkGuideFrame = requestAnimationFrame(drawInkGuide);

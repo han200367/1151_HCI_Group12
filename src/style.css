@@ -381,13 +381,13 @@ body {
 .verses {
   position: absolute;
   z-index: 6;
-  top: 5.5%;
-  left: 8%;
+  top: 5%;
+  left: 9%;
   display: flex;
   flex-direction: row-reverse;
   align-items: flex-start;
-  gap: .08rem;
-  width: calc(4 * 1.7rem + 3 * .08rem);
+  gap: .2rem;
+  width: calc(4 * 1.9rem + 3 * .18rem);
   height: auto;
   overflow: visible;
   pointer-events: none;
@@ -395,16 +395,16 @@ body {
 
 .verse-line {
   display: block;
-  flex: 0 0 1.7rem;
-  width: 1.7rem;
+  flex: 0 0 1.9rem;
+  width: 1.9rem;
   height: auto;
   margin: 0;
   color: #373229;
-  font: clamp(1.05rem, 4vh, 1.48rem)/1.5 Calligraphy, "Noto Serif TC", serif;
+  font: clamp(1.8rem, 5vh, 2rem)/1.5 Calligraphy, "Noto Serif TC", serif;
   writing-mode: vertical-rl;
   text-orientation: upright;
   text-align: start;
-  letter-spacing: -.04em;
+  letter-spacing: -.01em;
   text-shadow: 0 0 8px rgba(240, 232, 215, .85);
   white-space: nowrap;
   opacity: 0;
@@ -542,10 +542,10 @@ body {
 
 .seal {
   position: absolute;
-  top: calc(100% + .35rem);
-  left: -.6rem;
+  top: calc(100% + .55rem);
+  left: -1.3rem;
   display: block;
-  width: 1.7rem;
+  width: 2.5rem;
   height: auto;
   opacity: 0;
 }
