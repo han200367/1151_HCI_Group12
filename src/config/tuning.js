@@ -1,3 +1,5 @@
+export const WORD_TRIGGER_COOLDOWN_MS = 4000;
+
 export const tuning = {
   debug: {
     enabled: false,
@@ -53,5 +55,4 @@ export const tuning = {
     minY: 0.35,
     maxY: 0.85,
   },
-  wordCooldownMs: 1500,
 };

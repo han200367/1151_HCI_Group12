@@ -1,4 +1,4 @@
-import { tuning } from '../config/tuning.js';
+import { tuning, WORD_TRIGGER_COOLDOWN_MS } from '../config/tuning.js';
 
 export const stages = ['IDLE', 'VERSE_1', 'VERSE_2', 'VERSE_3', 'VERSE_4', 'INTERACT', 'SEALING', 'STAMPED'];
 
@@ -135,7 +135,7 @@ export class StateMachine {
       .sort((left, right) => (left.target.distance ?? Infinity) - (right.target.distance ?? Infinity))[0];
     if (pinchCandidate) {
       const { hand, target } = pinchCandidate;
-      if (now - (this.wordLastTriggered.get(target.word) ?? -Infinity) >= tuning.wordCooldownMs) {
+      if (now - (this.wordLastTriggered.get(target.word) ?? -Infinity) >= WORD_TRIGGER_COOLDOWN_MS) {
         this.wordLastTriggered.set(target.word, now);
         this.bus.emit('word:pinched', { verseIndex: target.verse, word: target.word });
       }

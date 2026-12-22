@@ -6,6 +6,7 @@ import { HandTracker } from './core/handTracker.js';
 import { tuning } from './config/tuning.js';
 import { DebugOverlay } from './ui/debugOverlay.js';
 import { registerEffects } from './effects/registry.js';
+import { triggerLocalVideo } from './effects/localVideos.js';
 import './style.css';
 import { setupAudioButton } from './effects/audio.js';
 
@@ -15,6 +16,12 @@ const elements = {
   painting: byId('painting'),
   paintingBase: byId('painting-base'),
   paintingReveal: byId('painting-reveal'),
+  pineLayer: byId('layer-pine'),
+  pineColorLayer: byId('layer-pine-color'),
+  talkingMen: byId('anim-talking-men'),
+  sleepingKid: byId('anim-sleeping-kid'),
+  cloudEffects: byId('cloud-effects'),
+  inkGuideCanvas: byId('ink-guide-canvas'),
   mistOverlay: byId('mist-overlay'),
   canvas: byId('gesture-canvas'),
   video: byId('camera-video'),
@@ -26,7 +33,6 @@ const elements = {
   inkMaskLayers: byId('ink-mask-layers'),
   wordEffects: byId('word-effects'),
   audioToggle: byId('audio-toggle'),
-  wordEffects: byId('word-effects'),
 };
 
 const eventBus = new EventBus();
@@ -104,17 +110,33 @@ function animate(now) {
   requestAnimationFrame(animate);
 }
 
-const paintingImage = new Image();
-paintingImage.onload = () => {
-  elements.paintingBase.src = assets.painting;
-  elements.paintingReveal.src = assets.painting;
-  elements.painting.querySelector('.fallback-painting').hidden = true;
-};
-paintingImage.onerror = () => {
-  elements.painting.querySelector('.fallback-painting').hidden = false;
-  console.warn(`Painting asset is missing: ${assets.painting}`);
-};
-paintingImage.src = assets.painting;
+async function decodePaintingImages(images) {
+  try {
+    await Promise.all(images.map((image) => image.decode()));
+    elements.painting.querySelector('.fallback-painting').hidden = true;
+  } catch (error) {
+    elements.painting.querySelector('.fallback-painting').hidden = false;
+    console.warn(`Unable to decode painting asset: ${assets.painting}`, error);
+  }
+}
+
+async function decodePineImages(images) {
+  try {
+    await Promise.all(images.map((image) => image.decode()));
+  } catch (error) {
+    console.warn(`Unable to decode pine layer assets: ${assets.pine}, ${assets.pineColor}`, error);
+  }
+}
+
+async function loadPainting() {
+  const paintingImages = [elements.paintingBase, elements.paintingReveal];
+  const pineImages = [elements.pineLayer, elements.pineColorLayer];
+  for (const image of paintingImages) image.src = assets.painting;
+  elements.pineLayer.src = assets.pine;
+  elements.pineColorLayer.src = assets.pineColor;
+  await Promise.all([decodePaintingImages(paintingImages), decodePineImages(pineImages)]);
+}
+loadPainting();
 
 const sealImage = new Image();
 sealImage.onload = () => { elements.seal.src = assets.seal; };

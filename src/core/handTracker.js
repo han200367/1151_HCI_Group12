@@ -10,6 +10,7 @@ export class HandTracker {
     this.onFrame = onFrame;
     this.running = false;
     this.lastVideoTime = -1;
+    this.lastInferenceTime = -Infinity;
   }
 
   async start() {
@@ -42,9 +43,11 @@ export class HandTracker {
 
   loop() {
     if (!this.running) return;
-    if (this.video.currentTime !== this.lastVideoTime) {
+    const now = performance.now();
+    if (this.video.currentTime !== this.lastVideoTime && now - this.lastInferenceTime >= 33) {
       this.lastVideoTime = this.video.currentTime;
-      const result = this.recognizer.recognizeForVideo(this.video, performance.now());
+      this.lastInferenceTime = now;
+      const result = this.recognizer.recognizeForVideo(this.video, now);
       const landmarkAspect = this.video.videoWidth > 0
         ? this.video.videoHeight / this.video.videoWidth
         : 1;
@@ -74,7 +77,7 @@ export class HandTracker {
           gesture: result.gestures?.[index]?.[0]?.categoryName ?? 'None',
         };
       });
-      this.onFrame(hands, performance.now());
+      this.onFrame(hands, now);
     }
     this.animationFrame = requestAnimationFrame(() => this.loop());
   }

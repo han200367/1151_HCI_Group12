@@ -235,6 +235,94 @@ body {
   transition: filter 1.8s ease-in-out;
 }
 
+.pine-layer,
+.pine-color-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.pine-layer {
+  z-index: 5;
+  filter: saturate(.25) contrast(.65) brightness(1.35);
+  transition: filter 1.8s ease-in-out;
+  -webkit-mask-image:
+    url("#painting-ink-mask"),
+    linear-gradient(rgba(255, 255, 255, .18), rgba(255, 255, 255, .18));
+  mask-image:
+    url("#painting-ink-mask"),
+    linear-gradient(rgba(255, 255, 255, .18), rgba(255, 255, 255, .18));
+  -webkit-mask-size: 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  -webkit-mask-mode: luminance, luminance;
+  mask-mode: luminance, luminance;
+}
+
+.pine-color-layer {
+  z-index: 5;
+  opacity: 0;
+  --pine-color-fade-in-duration: 1.2s;
+  transition: opacity var(--pine-color-fade-in-duration) ease-out;
+  will-change: opacity;
+}
+
+.pine-color-layer.is-coloring {
+  opacity: .45;
+}
+
+.pine-color-layer.is-fading {
+  opacity: 0;
+  transition: opacity 2s ease-in-out;
+}
+
+.local-video {
+  position: absolute;
+  z-index: 3;
+  left: var(--local-video-left, 0%);
+  top: var(--local-video-top, 0%);
+  width: var(--local-video-width, 100%);
+  height: auto;
+  object-fit: contain;
+  opacity: 0;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 55%, transparent 92%);
+  mask-image: radial-gradient(ellipse at center, #000 55%, transparent 92%);
+  transition: opacity 0.6s ease;
+  will-change: opacity;
+}
+
+#anim-talking-men {
+  --local-video-left: 50.03%;
+  --local-video-top: 72.53%;
+  --local-video-width: 16.78%;
+}
+
+#anim-sleeping-kid {
+  --local-video-left: 68.44%;
+  --local-video-top: 79.18%;
+  --local-video-width: 5.53%;
+}
+
+.local-video.is-playing {
+  opacity: 1;
+}
+
+.ink-guide-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .mist-overlay {
   position: absolute;
   inset: 0;
@@ -248,6 +336,14 @@ body {
     opacity 1.8s ease-in-out,
     backdrop-filter 1.8s ease-in-out,
     -webkit-backdrop-filter 1.8s ease-in-out;
+}
+
+.cloud-effects {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .ink-blob {
@@ -538,6 +634,30 @@ body {
    雲：大片水墨雲霧流動
 ------------------------- */
 
+.word-effect--cloud {
+  --cloud-offset-left: 14%;
+  --cloud-offset-top: 35%;
+  --cloud-width: 90%;
+  --cloud-height: 55%;
+  width: var(--cloud-width);
+  height: var(--cloud-height);
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 38%, transparent 92%);
+  mask-image: radial-gradient(ellipse at center, #000 38%, transparent 92%);
+  
+
+  animation: cloud-gentle-drift 9s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes cloud-gentle-drift {
+  0% {
+    transform: translateX(-1.5%);
+  }
+  100% {
+    transform: translateX(1.5%);
+  }
+}
+
 .word-effect--cloud::before {
   content: "";
   position: absolute;
@@ -553,17 +673,17 @@ body {
 .word-effect--cloud::after {
   content: "";
   position: absolute;
-  width: 150px;
-  height: 55px;
-  left: 10px;
-  top: 60px;
+  width: 75%;
+  height: 18%;
+  left: 12%;
+  top: 36%;
   border-radius: 50%;
   border-top: 7px solid rgba(225, 225, 214, .65);
   filter: blur(8px);
 }
 
 .word-effect--cloud.is-replaying {
-  animation: cloud-flow 4.5s ease-out forwards;
+  animation: cloud-flow 6s ease-out forwards;
 }
 
 @keyframes cloud-flow {
@@ -585,124 +705,6 @@ body {
   100% {
     opacity: 0;
     transform: translate(-50%, -50%) translate(45px, -12px) scale(1.6);
-  }
-}
-
-/* -------------------------
-   松：枝幹與針葉大幅擺動
-------------------------- */
-
-.word-effect--pine::before {
-  content: "";
-  position: absolute;
-  left: 48%;
-  top: 18px;
-  width: 5px;
-  height: 125px;
-  border-radius: 50%;
-  background: rgba(42, 65, 43, .8);
-  transform: rotate(20deg);
-  transform-origin: top center;
-}
-
-.word-effect--pine::after {
-  content: "";
-  position: absolute;
-  left: 15px;
-  top: 35px;
-  width: 135px;
-  height: 90px;
-  background:
-    linear-gradient(155deg, transparent 42%, rgba(37, 74, 43, .85) 43% 46%, transparent 47%),
-    linear-gradient(25deg, transparent 42%, rgba(37, 74, 43, .75) 43% 46%, transparent 47%),
-    linear-gradient(145deg, transparent 55%, rgba(55, 83, 52, .7) 56% 59%, transparent 60%),
-    linear-gradient(35deg, transparent 55%, rgba(55, 83, 52, .7) 56% 59%, transparent 60%);
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .2));
-}
-
-.word-effect--pine.is-replaying {
-  animation: pine-sway 3.2s ease-in-out forwards;
-}
-
-@keyframes pine-sway {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) rotate(-18deg) scale(.7);
-  }
-
-  20% {
-    opacity: 1;
-    transform: translate(-50%, -50%) rotate(15deg) scale(1.15);
-  }
-
-  40% {
-    transform: translate(-50%, -50%) rotate(-13deg) scale(1.1);
-  }
-
-  60% {
-    transform: translate(-50%, -50%) rotate(10deg) scale(1.05);
-  }
-
-  80% {
-    transform: translate(-50%, -50%) rotate(-6deg);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) rotate(0) scale(1);
-  }
-}
-
-/* -------------------------
-   幽人：墨色氣場向外擴散
-------------------------- */
-
-.word-effect--hermit::before {
-  content: "";
-  position: absolute;
-  inset: 15px;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse, rgba(49, 43, 35, .5), transparent 65%);
-  filter: blur(9px);
-}
-
-.word-effect--hermit::after {
-  content: "";
-  position: absolute;
-  inset: 25px;
-  border: 3px solid rgba(75, 67, 54, .5);
-  border-radius: 50%;
-  box-shadow:
-    0 0 18px rgba(57, 49, 39, .35),
-    inset 0 0 20px rgba(57, 49, 39, .3);
-}
-
-.word-effect--hermit.is-replaying {
-  animation: hermit-ink 3.8s ease-out forwards;
-}
-
-@keyframes hermit-ink {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(.2);
-    filter: blur(8px);
-  }
-
-  35% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1.1);
-    filter: blur(0);
-  }
-
-  70% {
-    opacity: .85;
-    transform: translate(-50%, -50%) scale(1.4);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1.6);
   }
 }
 
@@ -771,69 +773,6 @@ body {
     opacity: 0;
     transform: translate(-50%, -50%) scale(1.1);
     filter: brightness(1);
-  }
-}
-
-/* -------------------------
-   奚僮：衣袂飄動與移動
-------------------------- */
-
-.word-effect--attendant::before {
-  content: "";
-  position: absolute;
-  width: 65px;
-  height: 110px;
-  left: 52px;
-  top: 25px;
-  border-radius: 48% 48% 35% 35%;
-  background: linear-gradient(110deg,
-      transparent,
-      rgba(65, 57, 46, .6) 35%,
-      rgba(111, 94, 68, .5) 60%,
-      transparent);
-  filter: blur(5px);
-}
-
-.word-effect--attendant::after {
-  content: "";
-  position: absolute;
-  width: 100px;
-  height: 35px;
-  left: 25px;
-  top: 100px;
-  border-bottom: 5px solid rgba(72, 63, 49, .5);
-  border-radius: 50%;
-  filter: blur(5px);
-}
-
-.word-effect--attendant.is-replaying {
-  animation: attendant-move 3s ease-in-out forwards;
-}
-
-@keyframes attendant-move {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) translateX(-35px) scale(.8);
-  }
-
-  25% {
-    opacity: 1;
-    transform: translate(-50%, -50%) translateX(15px) scale(1.1);
-  }
-
-  50% {
-    opacity: .9;
-    transform: translate(-50%, -50%) translateX(35px) scale(1.05);
-  }
-
-  75% {
-    opacity: .8;
-    transform: translate(-50%, -50%) translateX(10px);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) translateX(0);
   }
 }
 
