@@ -2,7 +2,7 @@ import { verseLines } from '../config/verses.js';
 import { words } from '../config/words.js';
 import { revealRegions } from '../config/revealRegions.js';
 import { playWordSound } from './audio.js';
-import { triggerLocalVideo } from './localVideos.js';
+import { resetLocalVideos, triggerLocalVideo } from './localVideos.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const stageAppearance = {
@@ -821,6 +821,7 @@ export function registerEffects(bus, stateMachine, elements) {
     elements.wordEffects.replaceChildren();
     elements.cloudEffects.replaceChildren();
     clearInkGuide();
+    resetLocalVideos([elements.talkingMen, elements.sleepingKid]);
     window.clearTimeout(pineColorHoldTimeout);
     window.clearTimeout(pineColorFadeInFallback);
     if (pineColorTransitionEnd) {
