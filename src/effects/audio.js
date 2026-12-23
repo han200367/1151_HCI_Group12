@@ -1,193 +1,158 @@
-let audioContext = null;
-let masterGain = null;
-let enabled = false;
-let muted = false;
+const wordSounds = new Map([
+    ['雲', new Audio(new URL('../../assets-src/audios/cloud.mp3', import.meta.url).href)],
+    ['松', new Audio(new URL('../../assets-src/audios/pine.mp3', import.meta.url).href)],
+    ['幽人', new Audio(new URL('../../assets-src/audios/talking_men.mp3', import.meta.url).href)],
+    ['奚僮', new Audio(new URL('../../assets-src/audios/sleeping_kid.mp3', import.meta.url).href)],
+    ['黑甜鄉', new Audio(new URL('../../assets-src/audios/dream.mp3', import.meta.url).href)],
+]);
 
-function getAudioContext() {
-    if (!audioContext) {
-        const AudioContextClass =
-            window.AudioContext || window.webkitAudioContext;
-
-        audioContext = new AudioContextClass();
-        masterGain = audioContext.createGain();
-        masterGain.gain.value = 0.85;
-        masterGain.connect(audioContext.destination);
-    }
-
-    return audioContext;
+for (const audio of wordSounds.values()) {
+    audio.preload = 'auto';
+    audio.volume = 0.72;
+    audio.load();
 }
 
-export function setupAudioButton(button) {
-    if (!button) return;
+const verseSounds = [
+    new Audio(new URL('../../assets-src/audios/verse_show_01.mp3', import.meta.url).href),
+    new Audio(new URL('../../assets-src/audios/verse_show_02.mp3', import.meta.url).href),
+    new Audio(new URL('../../assets-src/audios/verse_show_03.mp3', import.meta.url).href),
+    new Audio(new URL('../../assets-src/audios/verse_show_04.mp3', import.meta.url).href),
+];
+const stampSound = new Audio(
+    new URL('../../assets-src/audios/stamp.mp3', import.meta.url).href
+);
 
-    button.addEventListener('click', async () => {
-        try {
-            getAudioContext();
-            await audioContext.resume();
+for (const audio of [...verseSounds, stampSound]) {
+    audio.preload = 'auto';
+    audio.volume = 0.72;
+    audio.load();
+}
 
-            if (!enabled) {
-                enabled = true;
-                muted = false;
-            } else {
-                muted = !muted;
+const backgroundMusic = new Audio(
+    new URL('../../assets-src/audios/bg.mp3', import.meta.url).href
+);
+backgroundMusic.loop = true;
+backgroundMusic.volume = 0.3;
+
+let backgroundMusicStarted = false;
+let backgroundMusicStartPromise = null;
+let backgroundMusicUnlockRequested = false;
+let unlockListenersAttached = false;
+
+function removeUnlockListeners() {
+    if (!unlockListenersAttached) return;
+
+    document.removeEventListener('pointerdown', unlockAudio);
+    document.removeEventListener('touchstart', unlockAudio);
+    document.removeEventListener('keydown', unlockAudio);
+    unlockListenersAttached = false;
+}
+
+function addUnlockListeners() {
+    if (unlockListenersAttached) return;
+
+    document.addEventListener('pointerdown', unlockAudio, { once: true });
+    document.addEventListener('touchstart', unlockAudio, { once: true });
+    document.addEventListener('keydown', unlockAudio, { once: true });
+    unlockListenersAttached = true;
+}
+
+function startBackgroundMusic() {
+    if (backgroundMusicStarted) return Promise.resolve();
+    if (backgroundMusicStartPromise) {
+        backgroundMusicUnlockRequested = true;
+        return backgroundMusicStartPromise;
+    }
+
+    backgroundMusicStartPromise = backgroundMusic.play()
+        .then(() => {
+            backgroundMusicStarted = true;
+            removeUnlockListeners();
+        })
+        .catch((error) => {
+            if (error?.name !== 'NotAllowedError') {
+                console.warn('Background music unavailable:', error);
+                removeUnlockListeners();
+                return;
             }
+            addUnlockListeners();
+        })
+        .finally(() => {
+            backgroundMusicStartPromise = null;
+            if (backgroundMusicUnlockRequested && !backgroundMusicStarted) {
+                backgroundMusicUnlockRequested = false;
+                void startBackgroundMusic();
+            }
+        });
 
-            button.textContent = muted ? '音效：關閉' : '音效：開啟';
-        } catch (error) {
-            console.warn('Audio unavailable:', error);
-            button.textContent = '音效無法啟動';
-        }
+    return backgroundMusicStartPromise;
+}
+
+export function setupBackgroundMusic() {
+    addUnlockListeners();
+    void startBackgroundMusic();
+}
+
+export function unlockAudio() {
+    removeUnlockListeners();
+    void startBackgroundMusic();
+}
+
+function playCompletionSound(source) {
+    const playback = source.cloneNode(true);
+    playback.preload = 'auto';
+    playback.volume = source.volume;
+    playback.currentTime = 0;
+
+    const release = () => {
+        playback.removeEventListener('ended', release);
+        playback.removeEventListener('error', release);
+        playback.pause();
+        playback.removeAttribute('src');
+        playback.load();
+    };
+    playback.addEventListener('ended', release, { once: true });
+    playback.addEventListener('error', release, { once: true });
+
+    void playback.play().catch(() => {
+        release();
     });
 }
 
-function makeEnvelope(gain, start, duration, peak = 0.5) {
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(peak, start + 0.08);
-    gain.gain.exponentialRampToValueAtTime(
-        0.0001,
-        start + duration
-    );
-}
-
-function playTone(
-    frequency,
-    duration,
-    volume = 0.3,
-    type = 'sine',
-    delay = 0
-) {
-    const ctx = getAudioContext();
-    const start = ctx.currentTime + delay;
-
-    const oscillator = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(frequency, start);
-
-    makeEnvelope(gain, start, duration, volume);
-
-    oscillator.connect(gain);
-    gain.connect(masterGain);
-
-    oscillator.start(start);
-    oscillator.stop(start + duration + 0.05);
-}
-
-function playNoise(
-    duration,
-    volume = 0.25,
-    filterType = 'lowpass',
-    frequency = 1000,
-    delay = 0
-) {
-    const ctx = getAudioContext();
-    const start = ctx.currentTime + delay;
-
-    const bufferSize = Math.floor(ctx.sampleRate * duration);
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-
-    for (let i = 0; i < bufferSize; i++) {
-        data[i] = Math.random() * 2 - 1;
+export function playVerseSound(index) {
+    const source = verseSounds[index];
+    if (!source) {
+        console.warn('Ignoring verse sound with invalid index:', index);
+        return;
     }
 
-    const source = ctx.createBufferSource();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-
-    source.buffer = buffer;
-
-    filter.type = filterType;
-    filter.frequency.value = frequency;
-    filter.Q.value = 0.7;
-
-    makeEnvelope(gain, start, duration, volume);
-
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(masterGain);
-
-    source.start(start);
-    source.stop(start + duration);
+    playCompletionSound(source);
 }
 
-// 雲：綿長的風聲與空氣流動
-function playCloud() {
-    playNoise(3.2, 0.48, 'lowpass', 650);
-    playNoise(2.5, 0.18, 'bandpass', 1100, 0.35);
-    playTone(220, 2.8, 0.12, 'sine');
-}
-
-// 松：松針摩擦與樹枝風聲
-function playPine() {
-    playNoise(2.3, 0.42, 'highpass', 1700);
-    playNoise(2.8, 0.3, 'bandpass', 900, 0.25);
-    playTone(146.83, 1.8, 0.12, 'triangle');
-}
-
-// 幽人：古琴般的低沉撥弦
-function playHermit() {
-    playTone(196, 1.8, 0.42, 'triangle');
-    playTone(293.66, 1.5, 0.2, 'sine', 0.22);
-    playTone(392, 1.8, 0.16, 'triangle', 0.48);
-}
-
-// 夜閣：清脆、帶泛音的鐘聲
-function playPavilion() {
-    playTone(523.25, 2.4, 0.36, 'sine');
-    playTone(659.25, 2.1, 0.22, 'sine', 0.04);
-    playTone(1046.5, 1.8, 0.13, 'sine', 0.08);
-    playTone(783.99, 2.2, 0.16, 'sine', 0.35);
-}
-
-// 奚僮：兩段清楚的腳步聲
-function playAttendant() {
-    // 第一步：低沉腳步
-    playNoise(0.32, 0.85, 'lowpass', 250);
-
-    // 腳步的木質敲擊感
-    playTone(85, 0.3, 0.48, 'triangle', 0.03);
-    playTone(145, 0.18, 0.32, 'triangle', 0.08);
-
-    // 第二步：稍微延遲的腳步
-    playNoise(0.32, 0.85, 'lowpass', 250, 0.48);
-    playTone(95, 0.3, 0.48, 'triangle', 0.51);
-    playTone(155, 0.18, 0.32, 'triangle', 0.56);
-}
-
-// 黑甜鄉：夢境般的上行旋律
-function playDream() {
-    playTone(523.25, 1.5, 0.28, 'sine');
-    playTone(659.25, 1.5, 0.3, 'sine', 0.28);
-    playTone(783.99, 1.7, 0.32, 'sine', 0.56);
-    playTone(1046.5, 2.5, 0.36, 'sine', 0.84);
-    playTone(1318.51, 2.2, 0.2, 'sine', 1.15);
+export function playStampSound() {
+    playCompletionSound(stampSound);
 }
 
 export function playWordSound(word) {
-    if (!enabled || muted) return;
+    const source = wordSounds.get(word);
+    if (!source) return;
 
-    getAudioContext();
+    const playback = source.cloneNode(true);
+    playback.preload = 'auto';
+    playback.volume = source.volume;
+    playback.currentTime = 0;
 
-    switch (word) {
-        case '雲':
-            playCloud();
-            break;
-        case '松':
-            playPine();
-            break;
-        case '幽人':
-            playHermit();
-            break;
-        case '夜閣':
-            playPavilion();
-            break;
-        case '奚僮':
-            playAttendant();
-            break;
-        case '黑甜鄉':
-            playDream();
-            break;
-    }
+    const release = () => {
+        playback.removeEventListener('ended', release);
+        playback.removeEventListener('error', release);
+        playback.pause();
+        playback.removeAttribute('src');
+        playback.load();
+    };
+    playback.addEventListener('ended', release, { once: true });
+    playback.addEventListener('error', release, { once: true });
+
+    void playback.play().catch(() => {
+        release();
+    });
 }

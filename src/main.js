@@ -10,7 +10,12 @@ import { CameraPreview } from './ui/cameraPreview.js';
 import { registerEffects } from './effects/registry.js';
 import { triggerLocalVideo } from './effects/localVideos.js';
 import './style.css';
-import { setupAudioButton } from './effects/audio.js';
+import {
+  playStampSound,
+  playVerseSound,
+  setupBackgroundMusic,
+  unlockAudio,
+} from './effects/audio.js';
 
 const byId = (id) => document.getElementById(id);
 const elements = {
@@ -34,7 +39,6 @@ const elements = {
   verses: byId('verses'),
   inkMaskLayers: byId('ink-mask-layers'),
   wordEffects: byId('word-effects'),
-  audioToggle: byId('audio-toggle'),
   gestureGuide: byId('scroll-gesture-guide'),
   cameraPreview: byId('camera-preview'),
   cameraPreviewCanvas: byId('camera-preview-canvas'),
@@ -60,6 +64,7 @@ const machine = new StateMachine(eventBus, {
 });
 
 let wordRectMeasurementFrame = null;
+let audioUnlockAttempted = false;
 function clearCachedWordRects() {
   cachedWordRects.length = 0;
   if (wordRectMeasurementFrame !== null) {
@@ -108,6 +113,10 @@ function scheduleWordRectMeasurement() {
 
 let gestureGuide;
 const interpreter = new GestureInterpreter((signal) => {
+  if (!audioUnlockAttempted) {
+    audioUnlockAttempted = true;
+    unlockAudio();
+  }
   machine.handle(signal);
   gestureGuide?.handleSignal(signal);
 }, () => machine.stage);
@@ -123,8 +132,18 @@ const cameraPreview = new CameraPreview({
   canvas: elements.cameraPreviewCanvas,
   label: elements.cameraPreviewLabel,
 });
-setupAudioButton(elements.audioToggle);
+setupBackgroundMusic();
 registerEffects(eventBus, machine, elements);
+const playedVerseSounds = new Set();
+eventBus.on('verse:inscribed', ({ index }) => {
+  if (playedVerseSounds.has(index)) return;
+  playedVerseSounds.add(index);
+  playVerseSound(index);
+});
+eventBus.on('session:reset', () => playedVerseSounds.clear());
+eventBus.on('stage:change', ({ to }) => {
+  if (to === 'STAMPED') playStampSound();
+});
 gestureGuide = new GestureGuide({
   element: elements.gestureGuide,
   bus: eventBus,
