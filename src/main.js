@@ -142,6 +142,17 @@ function resizeCanvas() {
   debugOverlay.draw();
 }
 
+// 互動影片等手勢模型載完才下載，避免開頁時跟模型搶頻寬。
+let deferredVideosLoaded = false;
+function loadDeferredVideos() {
+  if (deferredVideosLoaded) return;
+  deferredVideosLoaded = true;
+  for (const video of [elements.talkingMen, elements.sleepingKid]) {
+    video.preload = 'auto';
+    video.load();
+  }
+}
+
 let tracker;
 let frameCount = 0;
 let fpsStarted = performance.now();
@@ -163,6 +174,10 @@ async function startCamera() {
         }
         debugOverlay.update({ hands, fps, state: machine });
       },
+      onStatus: (status) => {
+        if (status === 'camera-ready') cameraPreview.setStatus('手勢模型載入中…');
+        if (status === 'tracking-ready') loadDeferredVideos();
+      },
     });
     await tracker.start();
   } catch (error) {
@@ -170,6 +185,7 @@ async function startCamera() {
     tracker = null;
     console.error('Unable to start MediaPipe hand tracking:', error);
     cameraPreview.setStatus('無法開啟相機', { error: true });
+    loadDeferredVideos();
   }
 }
 

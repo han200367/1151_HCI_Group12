@@ -94,10 +94,11 @@ npm run preview
 
 素材路徑集中於 `src/config/assets.js`：
 
-- 畫作：`public/assets/painting.png`
-- 印章：`public/assets/seal.png`
+- 畫作：原檔 `assets-src/painting.png`，網頁使用 `public/assets/painting.webp`（松樹圖層同理）。替換圖片後請執行 `pip install pillow && python scripts/optimize_images.py` 重新產生 WebP。
+- 印章：原檔 `assets-src/seal.png`，網頁使用 `public/assets/seal.webp`
 - 書法字型：`public/assets/fonts/calligraphy.subset.woff2`、楷體：`public/assets/fonts/kai.subset.woff2`。為了加快載入，只保留頁面用到的字；原始字型在 `fonts-src/`，修改詩句、詞彙或展牌文字後請執行 `pip install fonttools brotli && python scripts/subset_fonts.py` 重新產生。
 - 手勢模型：`public/models/gesture_recognizer.task`
+- 載入順序：手勢模型與 WASM 會先從 CDN 下載（模型：Google `storage.googleapis.com`，WASM：jsDelivr，版本跟著 `node_modules` 裡的 `@mediapipe/tasks-vision`），因為 GitHub Pages 在台灣常只有幾十 KB/s。CDN 失敗或 20 秒逾時才改用 `public/models/`、`public/wasm/`，所以離線展出時仍可運作。相機畫面會先開啟，模型載入期間相機視窗顯示「手勢模型載入中…」。
 
 畫作圖檔來源：國立故宮博物院典藏《山水》軸（唐寅）：
 <https://digitalarchive.npm.gov.tw/Collection/Detail/5844?dep=P>

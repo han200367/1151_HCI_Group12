@@ -20,16 +20,16 @@
 
 | 用途 | 預期檔案 |
 | --- | --- |
-| 畫作 | `public/assets/painting.png` |
-| 印章 | `public/assets/seal.png` |
+| 畫作 | `assets-src/painting.png` → `public/assets/painting.webp` |
+| 印章 | `assets-src/seal.png` → `public/assets/seal.webp` |
 | 書法字型 | `public/assets/fonts/calligraphy.subset.woff2`（由 `fonts-src/calligraphy.ttf` 經 `scripts/subset_fonts.py` 產生） |
-| 手勢示意圖 | `public/assets/gestures/gesture1.png` 至 `gesture4.png` |
+| 手勢示意圖 | `assets-src/gestures/gesture1.png` 至 `gesture4.png` → `public/assets/gestures/*.webp` |
 | 手勢模型 | `public/models/gesture_recognizer.task` |
 | WASM | `public/wasm/` |
 
 缺少畫作時會顯示文字提示；缺少字型時會退回系統襯線字。缺少印章時 `seal` 元素會隱藏，不會產生替代紅框或背景。印章本身只由握拳進度切換透明度。
 
-相機啟動會優先嘗試 GPU，失敗後退回 CPU。相機需在 localhost 或 HTTPS 環境取得權限；開啟失敗時會在 console 顯示錯誤，目前不包含無相機模擬模式。
+手勢模型與 WASM 會先從 CDN 載入（見 `src/config/assets.js` 的 `cdnModel`／`cdnWasm`），失敗或逾時才使用上表的本機檔案。相機啟動會優先嘗試 GPU，失敗後退回 CPU。相機需在 localhost 或 HTTPS 環境取得權限；開啟失敗時會在 console 顯示錯誤，目前不包含無相機模擬模式。
 
 ## 手勢與閾值
 
