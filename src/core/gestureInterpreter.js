@@ -625,7 +625,7 @@ export class GestureInterpreter {
         }
       }
     } else if (stroke.phase === 'seg2') {
-      if ((point.x - stroke.B.x) * stroke.direction > 0
+      if ((point.x - stroke.B.x) * stroke.direction > limits.zStrokeJitterRatio * 2
         || point.y < stroke.B.y - limits.zStrokeVerticalTolerance) {
         resetAtPoint();
         return false;
