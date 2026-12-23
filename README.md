@@ -34,10 +34,10 @@ DEMO: https://han200367.github.io/1151_HCI_Group12/
 | --- | --- | --- |
 | VERSE_1 | 雲低松暗影蒼蒼 | 雲、松 |
 | VERSE_2 | 對語幽人夜閣涼 | 幽人、夜閣 |
-| VERSE_3 | 抱膝奚僮權假寐 | 奚僮、假寐 |
+| VERSE_3 | 抱膝奚僮權假寐 | 奚僮 |
 | VERSE_4 | 黑甜鄉裡趣偏長 | 黑甜鄉 |
 
-詞彙文字與詩句一起由 `src/effects/registry.js` 動態建立。畫中對應圓點的相對座標位於 `src/config/words.js` 的 `paintingPoint`（畫幅座標範圍為 0–1）。
+詞彙文字與詩句一起由 `src/effects/registry.js` 動態建立。若詞彙有畫中對應圓點，其相對座標位於 `src/config/words.js` 的 `paintingPoint`（畫幅座標範圍為 0–1）。
 
 ## 狀態與事件
 

@@ -107,9 +107,6 @@ export function registerEffects(bus, stateMachine, elements) {
   let pineColorTransitionEnd;
   const wordEffectStyles = {
     '雲': { className: 'cloud' },
-    '夜閣': { className: 'pavilion' },
-    '假寐': { className: 'sleep' },
-    '黑甜鄉': { className: 'dream' },
   };
 
   if (!inkGuideContext) console.error('Unable to initialize the ink guide canvas.');
@@ -547,7 +544,10 @@ export function registerEffects(bus, stateMachine, elements) {
     }
 
     const config = wordEffectStyles[word];
-    if (!config) return;
+    if (!config) {
+      playWordSound(word);
+      return;
+    }
     const effectContainer = config.className === 'cloud'
       ? elements.cloudEffects
       : elements.wordEffects;
@@ -601,9 +601,14 @@ export function registerEffects(bus, stateMachine, elements) {
     ]) {
       element.classList.remove('is-highlighted');
       element.classList.remove('is-hovered');
+      element.classList.remove('is-cooling');
+      element.classList.remove('is-active-word');
     }
     hoveredWordElement = null;
   };
+  const findWordElement = (word, verseIndex) => [...elements.verses.querySelectorAll('.interactive-word')]
+    .find((element) => element.dataset.interactiveWord === word
+      && Number(element.dataset.verseIndex) === verseIndex);
   const highlight = (element) => {
     if (!element) return;
     const previousTimeout = highlightTimeouts.get(element);
@@ -698,9 +703,26 @@ export function registerEffects(bus, stateMachine, elements) {
   bus.on('verse:inscribed', ({ index }) => {
     if (renderedVerses.has(index)) return;
     effects.onVerseInscribed(index);
+    const isFinalVerse = index === 3;
+    let verseAnimationComplete = !isFinalVerse;
+    let inkExpansionComplete = !isFinalVerse;
+    let finalVerseCompletionSent = false;
+    const completeFinalVerseWhenReady = () => {
+      if (!isFinalVerse || !verseAnimationComplete || !inkExpansionComplete
+        || finalVerseCompletionSent) return;
+      finalVerseCompletionSent = true;
+      bus.emit('verse:visuals-complete', { index });
+    };
     const verse = document.createElement('div');
     verse.className = 'verse-line';
     verse.dataset.index = String(index);
+    if (isFinalVerse) {
+      verse.addEventListener('animationend', (event) => {
+        if (event.animationName !== 'verseFadeIn') return;
+        verseAnimationComplete = true;
+        completeFinalVerseWhenReady();
+      }, { once: true });
+    }
     const line = verseLines[index];
     const lineWords = words
       .filter((item) => item.verse === index)
@@ -724,25 +746,50 @@ export function registerEffects(bus, stateMachine, elements) {
     renderedVerses.set(index, verse);
     scheduleEntrance(verse);
     appendInkRegion(index);
+    if (isFinalVerse) {
+      const finalInkLayer = inkLayers.get(index);
+      const expansionBlobs = [...finalInkLayer.querySelectorAll('.ink-blob')];
+      const completedBlobs = new Set();
+      finalInkLayer.addEventListener('transitionend', (event) => {
+        if (!finalInkLayer.classList.contains('is-expanding')
+          || event.propertyName !== 'transform'
+          || !expansionBlobs.includes(event.target)) return;
+        completedBlobs.add(event.target);
+        if (completedBlobs.size !== expansionBlobs.length) return;
+        inkExpansionComplete = true;
+        completeFinalVerseWhenReady();
+      });
+    }
     renderState();
   });
   bus.on('word:pinched', ({ verseIndex, word }) => {
+    const wordElement = findWordElement(word, verseIndex);
     effects.onWordPinched(verseIndex, word);
-    const wordElement = [...elements.verses.querySelectorAll('.interactive-word')]
-      .find((element) => element.dataset.interactiveWord === word);
     triggerWordEffect(word, verseIndex, wordElement);
     const point = [...elements.paintingPoints.querySelectorAll('.painting-point')]
       .find((element) => element.dataset.paintingWord === word
         && Number(element.dataset.verseIndex) === verseIndex);
     if (word !== '幽人' && word !== '奚僮') {
-      highlight(wordElement);
       highlight(point);
     } else {
-      wordElement?.classList.remove('is-highlighted');
       point?.classList.remove('is-highlighted');
     }
     renderState();
   });
+  bus.on('cooldown:start', ({ word, verseIndex }) => {
+    for (const element of elements.verses.querySelectorAll('.interactive-word')) {
+      const activeWord = element.dataset.interactiveWord === word
+        && Number(element.dataset.verseIndex) === verseIndex;
+      element.classList.toggle('is-active-word', activeWord);
+      element.classList.toggle('is-cooling', !activeWord);
+    }
+  });
+  const clearCooldownClasses = () => {
+    for (const element of elements.verses.querySelectorAll('.interactive-word')) {
+      element.classList.remove('is-cooling', 'is-active-word');
+    }
+  };
+  bus.on('cooldown:end', clearCooldownClasses);
   bus.on('word:hover', ({ word }) => {
     const nextElement = word
       ? [...elements.verses.querySelectorAll('.interactive-word')]
@@ -767,6 +814,7 @@ export function registerEffects(bus, stateMachine, elements) {
   });
   bus.on('session:reset', () => {
     effects.onReset();
+    clearCooldownClasses();
     clearHighlights();
     clearInkRegions();
     wordEffectElements.clear();
@@ -794,6 +842,7 @@ export function registerEffects(bus, stateMachine, elements) {
   });
 
   for (const item of words) {
+    if (item.word === '雲' || !item.paintingPoint) continue;
     const point = document.createElement('span');
     point.className = 'painting-point';
     point.dataset.paintingWord = item.word;

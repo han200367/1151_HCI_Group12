@@ -1,4 +1,5 @@
-import { tuning, WORD_TRIGGER_COOLDOWN_MS } from '../config/tuning.js';
+import { tuning } from '../config/tuning.js';
+import { GLOBAL_WORD_COOLDOWN_MS, words } from '../config/words.js';
 
 export const stages = ['IDLE', 'VERSE_1', 'VERSE_2', 'VERSE_3', 'VERSE_4', 'INTERACT', 'SEALING', 'STAMPED'];
 
@@ -9,7 +10,8 @@ export class StateMachine {
     this.getWordAtPoint = getWordAtPoint;
     this.stage = 'IDLE';
     this.completedVerses = new Set();
-    this.wordLastTriggered = new Map();
+    this.globalWordCooldownEnd = 0;
+    this.wordCooldownTimeout = null;
     this.pinchingHands = new Set();
     this.prePinchingHands = new Set();
     this.lastHoverTargets = new Map();
@@ -22,6 +24,12 @@ export class StateMachine {
     this.lastUpdate = this.now();
     this.stampedAt = null;
     this.resetFadeStartedAt = null;
+    this.awaitingFinalReveal = false;
+    this.bus.on('verse:visuals-complete', ({ index }) => {
+      if (index !== 3 || this.stage !== 'VERSE_4' || !this.awaitingFinalReveal) return;
+      this.awaitingFinalReveal = false;
+      this.changeStage('INTERACT');
+    });
   }
 
   handle(signal) {
@@ -56,7 +64,15 @@ export class StateMachine {
     if (!match || index !== Number(match[1]) - 1) return;
     this.completedVerses.add(index);
     this.bus.emit('verse:inscribed', { index });
-    this.changeStage(index === 3 ? 'INTERACT' : `VERSE_${index + 2}`);
+    if (index === 3) {
+      this.awaitingFinalReveal = true;
+      return;
+    }
+    this.changeStage(`VERSE_${index + 2}`);
+  }
+
+  canInteractWithWords() {
+    return this.stage === 'INTERACT';
   }
 
   handlePointers({ hands }) {
@@ -64,7 +80,7 @@ export class StateMachine {
     const currentHands = new Set(hands.map(({ handId }) => handId));
     const newPinches = [];
     const targetsByHand = new Map();
-    const interactive = this.stage === 'INTERACT' || this.stage === 'SEALING';
+    const interactive = this.canInteractWithWords();
 
     for (const hand of hands) {
       const wasPinching = this.pinchingHands.has(hand.handId);
@@ -118,7 +134,7 @@ export class StateMachine {
       this.bus.emit('word:hover', { word: nextHoveredWord });
     }
 
-    if (!interactive) return;
+    if (!interactive || this.stage !== 'INTERACT') return;
 
     const pinchCandidate = newPinches
       .filter((hand) => !(this.stage === 'SEALING' && hand.handId === this.fistHandId))
@@ -133,14 +149,33 @@ export class StateMachine {
       })
       .filter(({ target }) => target)
       .sort((left, right) => (left.target.distance ?? Infinity) - (right.target.distance ?? Infinity))[0];
-    if (pinchCandidate) {
-      const { hand, target } = pinchCandidate;
-      if (now - (this.wordLastTriggered.get(target.word) ?? -Infinity) >= WORD_TRIGGER_COOLDOWN_MS) {
-        this.wordLastTriggered.set(target.word, now);
-        this.bus.emit('word:pinched', { verseIndex: target.verse, word: target.word });
-      }
-    }
+    if (!pinchCandidate) return;
+    const { target } = pinchCandidate;
+    if (!words.some((item) => item.word === target.word && item.verse === target.verse)) return;
 
+    const cooldownNow = this.now();
+    if (cooldownNow < this.globalWordCooldownEnd) return;
+    if (this.wordCooldownTimeout !== null) clearTimeout(this.wordCooldownTimeout);
+    const endsAt = cooldownNow + GLOBAL_WORD_COOLDOWN_MS;
+    this.globalWordCooldownEnd = endsAt;
+    this.wordCooldownTimeout = setTimeout(() => {
+      if (this.globalWordCooldownEnd !== endsAt) return;
+      this.globalWordCooldownEnd = 0;
+      this.wordCooldownTimeout = null;
+      this.bus.emit('cooldown:end', {});
+    }, GLOBAL_WORD_COOLDOWN_MS);
+    this.bus.emit('word:pinched', { verseIndex: target.verse, word: target.word });
+    if (this.globalWordCooldownEnd === endsAt) {
+      this.bus.emit('cooldown:start', { word: target.word, verseIndex: target.verse, endsAt });
+    }
+  }
+
+  clearWordCooldown() {
+    const hadCooldown = this.globalWordCooldownEnd !== 0 || this.wordCooldownTimeout !== null;
+    if (this.wordCooldownTimeout !== null) clearTimeout(this.wordCooldownTimeout);
+    this.wordCooldownTimeout = null;
+    this.globalWordCooldownEnd = 0;
+    if (hadCooldown) this.bus.emit('cooldown:end', {});
   }
 
   handleFist({ handId, active, deltaMs = 0 }) {
@@ -156,6 +191,9 @@ export class StateMachine {
       this.fistProgress = Math.min(1, this.fistProgress + deltaMs / tuning.fistHoldMs);
     } else {
       this.fistProgress = 0;
+      this.fistHandId = null;
+      this.lastFistSignalAt = null;
+      this.changeStage('INTERACT');
     }
     this.bus.emit('seal:progress', { progress: this.fistProgress });
 
@@ -196,11 +234,12 @@ export class StateMachine {
     if (this.stage === next) return;
     const from = this.stage;
     this.stage = next;
-    if (next !== 'INTERACT' && next !== 'SEALING' && this.hoveredWord !== null) {
+    if (from === 'INTERACT' && next !== 'INTERACT') this.clearWordCooldown();
+    if (next !== 'INTERACT' && this.hoveredWord !== null) {
       this.hoveredWord = null;
       this.bus.emit('word:hover', { word: null });
     }
-    if (next !== 'INTERACT' && next !== 'SEALING') {
+    if (next !== 'INTERACT') {
       this.prePinchingHands.clear();
       this.lastHoverTargets.clear();
       this.pinchedTargets.clear();
@@ -211,7 +250,7 @@ export class StateMachine {
 
   reset() {
     this.completedVerses.clear();
-    this.wordLastTriggered.clear();
+    this.clearWordCooldown();
     this.pinchingHands.clear();
     this.prePinchingHands.clear();
     this.lastHoverTargets.clear();
@@ -222,6 +261,7 @@ export class StateMachine {
     this.lastFistSignalAt = null;
     this.stampedAt = null;
     this.resetFadeStartedAt = null;
+    this.awaitingFinalReveal = false;
     this.bus.emit('session:reset', {});
     this.changeStage('IDLE');
   }

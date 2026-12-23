@@ -18,6 +18,7 @@ function createMachine({ getWordAtPoint = () => null } = {}) {
 function completeVerses(machine) {
   machine.handle({ type: 'hands', count: 1 });
   for (let index = 0; index < 4; index += 1) machine.handle({ type: 'verse', index });
+  machine.bus.emit('verse:visuals-complete', { index: 3 });
 }
 
 test('verse progression gates word pinches until all four lines are inscribed', () => {
@@ -35,6 +36,8 @@ test('verse progression gates word pinches until all four lines are inscribed', 
   assert.equal(pinchedWords.length, 0);
 
   for (let index = 0; index < 4; index += 1) machine.handle({ type: 'verse', index });
+  assert.equal(machine.stage, 'VERSE_4');
+  bus.emit('verse:visuals-complete', { index: 3 });
   assert.equal(machine.stage, 'INTERACT');
   assert.deepEqual(inscribedVerses, [0, 1, 2, 3]);
   machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x: 500, y: 108, pinching: false }] });
@@ -42,6 +45,34 @@ test('verse progression gates word pinches until all four lines are inscribed', 
   machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x: 500, y: 108, pinching: true }] });
   assert.deepEqual(pinchedWords, [{ verseIndex: 0, word: '雲' }]);
   assert.equal('wordCounts' in machine, false);
+});
+
+test('final verse blocks word interactions until its visuals complete', () => {
+  const { bus, machine } = createMachine({
+    getWordAtPoint: () => ({ verse: 0, word: '雲', distance: 1 }),
+  });
+  const hoveredWords = [];
+  const pinchedWords = [];
+  bus.on('word:hover', ({ word }) => hoveredWords.push(word));
+  bus.on('word:pinched', ({ word }) => pinchedWords.push(word));
+
+  machine.handle({ type: 'hands', count: 1 });
+  for (let index = 0; index < 4; index += 1) machine.handle({ type: 'verse', index });
+  machine.handle({
+    type: 'pointers',
+    hands: [{ handId: 'hand-1', x: 0, y: 0, pinching: true }],
+  });
+
+  assert.equal(machine.stage, 'VERSE_4');
+  assert.deepEqual(hoveredWords, []);
+  assert.deepEqual(pinchedWords, []);
+
+  bus.emit('verse:visuals-complete', { index: 3 });
+  assert.equal(machine.stage, 'INTERACT');
+  machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x: 0, y: 0, pinching: false }] });
+  machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x: 0, y: 0, pinching: true }] });
+  assert.deepEqual(hoveredWords, ['雲']);
+  assert.deepEqual(pinchedWords, ['雲']);
 });
 
 test('one frame picks the nearest hovered word and only triggers one pinch target', () => {
@@ -94,21 +125,58 @@ test('pre-pinch locks the recently hovered word while the cursor shifts during f
   assert.deepEqual(pinchedWords, ['雲']);
 });
 
-test('a pinch session can trigger again only after that hand releases', () => {
-  const { bus, machine, advance } = createMachine({
+test('sealing clears hover and blocks pinches until a fist is released', () => {
+  const { bus, machine } = createMachine({
     getWordAtPoint: () => ({ verse: 0, word: '雲', distance: 1 }),
   });
+  const hoveredWords = [];
   const pinchedWords = [];
-  bus.on('word:pinched', (event) => pinchedWords.push(event));
+  bus.on('word:hover', ({ word }) => hoveredWords.push(word));
+  bus.on('word:pinched', ({ word }) => pinchedWords.push(word));
   completeVerses(machine);
 
-  machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x: 0, y: 0, pinching: true }] });
-  machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x: 0, y: 0, pinching: true }] });
-  assert.equal(pinchedWords.length, 1);
   machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x: 0, y: 0, pinching: false }] });
-  advance(1500);
+  machine.handle({ type: 'fist', handId: 'hand-1', active: true });
   machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x: 0, y: 0, pinching: true }] });
+  assert.equal(machine.stage, 'SEALING');
+  assert.deepEqual(hoveredWords, ['雲', null]);
+  assert.deepEqual(pinchedWords, []);
+
+  machine.handle({ type: 'fist', handId: 'hand-1', active: false });
+  assert.equal(machine.stage, 'INTERACT');
+  machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x: 0, y: 0, pinching: false }] });
+  machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x: 0, y: 0, pinching: true }] });
+  assert.deepEqual(pinchedWords, ['雲']);
+});
+
+test('word cooldown blocks the same word for 3500ms but allows another word', () => {
+  const { bus, machine, advance } = createMachine({
+    getWordAtPoint: (x) => x === 0
+      ? { verse: 0, word: '雲', distance: 1 }
+      : { verse: 1, word: '幽人', distance: 1 },
+  });
+  const pinchedWords = [];
+  const coolingWords = [];
+  bus.on('word:pinched', (event) => pinchedWords.push(event));
+  bus.on('word:pinched:cooling', (event) => coolingWords.push(event));
+  completeVerses(machine);
+
+  const pinch = (x) => {
+    machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x, y: 0, pinching: true }] });
+    machine.handle({ type: 'pointers', hands: [{ handId: 'hand-1', x, y: 0, pinching: false }] });
+  };
+  pinch(0);
+  pinch(0);
+  pinch(1);
+  assert.deepEqual(pinchedWords.map(({ word }) => word), ['雲', '幽人']);
+  assert.deepEqual(coolingWords.map(({ word }) => word), ['雲']);
+
+  advance(3499);
+  pinch(0);
   assert.equal(pinchedWords.length, 2);
+  advance(1);
+  pinch(0);
+  assert.deepEqual(pinchedWords.map(({ word }) => word), ['雲', '幽人', '雲']);
 });
 
 test('another hand pinch cannot stamp before the locking fist completes its hold', () => {
@@ -172,7 +240,7 @@ test('releasing the locking fist immediately resets seal progress before it can 
 
   machine.handle({ type: 'fist', handId: 'lock-hand', active: false, deltaMs: 16 });
   assert.equal(machine.fistProgress, 0);
-  assert.equal(machine.stage, 'SEALING');
+  assert.equal(machine.stage, 'INTERACT');
 
   machine.handle({ type: 'fist', handId: 'lock-hand', active: true, deltaMs: 300 });
   assert.equal(machine.fistProgress, 0.1);
@@ -186,13 +254,13 @@ test('reset clears verse, word cooldown, and seal state', () => {
   completeVerses(machine);
   machine.handle({ type: 'pointers', hands: [{ handId: 'interactive-hand', x: 100, y: 100, pinching: true }] });
   machine.handle({ type: 'fist', handId: 'lock-hand', active: true, deltaMs: 900 });
-  assert.equal(machine.wordLastTriggered.size, 1);
+  assert.equal(machine.wordCooldownEnds.size, 1);
 
   machine.reset();
 
   assert.equal(machine.stage, 'IDLE');
   assert.equal(machine.completedVerses.size, 0);
-  assert.equal(machine.wordLastTriggered.size, 0);
+  assert.equal(machine.wordCooldownEnds.size, 0);
   assert.equal(machine.fistHandId, null);
   assert.equal(machine.fistProgress, 0);
 });

@@ -1,5 +1,3 @@
-export const WORD_TRIGGER_COOLDOWN_MS = 4000;
-
 export const tuning = {
   debug: {
     enabled: false,

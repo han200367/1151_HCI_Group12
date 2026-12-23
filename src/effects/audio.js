@@ -156,18 +156,6 @@ function playAttendant() {
     playTone(155, 0.18, 0.32, 'triangle', 0.56);
 }
 
-// 假寐：緩慢的呼吸聲
-function playSleep() {
-    // 吸氣
-    playNoise(1.4, 0.8, 'bandpass', 850);
-
-    // 吐氣
-    playNoise(1.8, 0.85, 'lowpass', 600, 1.45);
-
-    // 低沉、平穩的呼吸底音
-    playTone(110, 3.4, 0.2, 'sine');
-}
-
 // 黑甜鄉：夢境般的上行旋律
 function playDream() {
     playTone(523.25, 1.5, 0.28, 'sine');
@@ -197,9 +185,6 @@ export function playWordSound(word) {
             break;
         case '奚僮':
             playAttendant();
-            break;
-        case '假寐':
-            playSleep();
             break;
         case '黑甜鄉':
             playDream();
