@@ -1,8 +1,8 @@
 const gestureImages = {
-  VERSE_1: 'gesture1.png',
-  VERSE_2: 'gesture2.png',
-  VERSE_3: 'gesture3.png',
-  VERSE_4: 'gesture4.png',
+  VERSE_1: 'gesture1.webp',
+  VERSE_2: 'gesture2.webp',
+  VERSE_3: 'gesture3.webp',
+  VERSE_4: 'gesture4.webp',
 };
 
 const verseStages = new Set(['VERSE_1', 'VERSE_2', 'VERSE_3', 'VERSE_4']);
