@@ -5,6 +5,7 @@ import { GestureInterpreter } from './core/gestureInterpreter.js';
 import { HandTracker } from './core/handTracker.js';
 import { tuning } from './config/tuning.js';
 import { DebugOverlay } from './ui/debugOverlay.js';
+import { CameraPreview } from './ui/cameraPreview.js';
 import { registerEffects } from './effects/registry.js';
 import { triggerLocalVideo } from './effects/localVideos.js';
 import './style.css';
@@ -33,6 +34,9 @@ const elements = {
   inkMaskLayers: byId('ink-mask-layers'),
   wordEffects: byId('word-effects'),
   audioToggle: byId('audio-toggle'),
+  cameraPreview: byId('camera-preview'),
+  cameraPreviewCanvas: byId('camera-preview-canvas'),
+  cameraPreviewLabel: byId('camera-preview-label'),
 };
 
 const cachedWordRects = [];
@@ -109,6 +113,12 @@ const debugOverlay = new DebugOverlay({
   frame: elements.frame,
   verses: elements.verses,
 });
+const cameraPreview = new CameraPreview({
+  container: elements.cameraPreview,
+  video: elements.video,
+  canvas: elements.cameraPreviewCanvas,
+  label: elements.cameraPreviewLabel,
+});
 setupAudioButton(elements.audioToggle);
 registerEffects(eventBus, machine, elements);
 eventBus.on('stage:change', ({ to }) => {
@@ -143,6 +153,7 @@ async function startCamera() {
       video: elements.video,
       onFrame: (hands, timestamp) => {
         debugOverlay.updateCursors(hands);
+        cameraPreview.update(hands);
         interpreter.observeFrame(hands, timestamp);
         frameCount += 1;
         if (timestamp - fpsStarted >= 1000) {
@@ -158,6 +169,7 @@ async function startCamera() {
     tracker?.stop();
     tracker = null;
     console.error('Unable to start MediaPipe hand tracking:', error);
+    cameraPreview.setStatus('無法開啟相機', { error: true });
   }
 }
 
@@ -212,7 +224,9 @@ font.load().then((loadedFont) => document.fonts.add(loadedFont)).catch((error) =
 });
 
 window.addEventListener('keydown', (event) => {
-  if (event.key.toLowerCase() === 'd') debugOverlay.setEnabled(!debugOverlay.debug);
+  const key = event.key.toLowerCase();
+  if (key === 'd') debugOverlay.setEnabled(!debugOverlay.debug);
+  if (key === 'c') cameraPreview.setVisible(!cameraPreview.visible);
 });
 
 window.addEventListener('resize', resizeCanvas);

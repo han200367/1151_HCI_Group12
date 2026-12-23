@@ -87,7 +87,13 @@
       </div>
     </section>
 
-    <video id="camera-video" autoplay playsinline muted hidden></video>
+    <figure id="camera-preview" class="camera-preview" aria-label="相機畫面">
+      <div class="camera-preview__viewport">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <canvas id="camera-preview-canvas" aria-hidden="true"></canvas>
+      </div>
+      <figcaption id="camera-preview-label" class="camera-preview__label" aria-live="polite"></figcaption>
+    </figure>
   </main>
   <canvas id="hand-cursor-canvas" aria-hidden="true"></canvas>
   <script type="module" src="./src/main.js"></script>

@@ -68,6 +68,7 @@ export class HandTracker {
             x: (1 - x) * window.innerWidth,
             y: y * window.innerHeight,
           })),
+          rawLandmarks: landmarks.map(({ x, y }) => ({ x, y })),
           gestureLandmarks: landmarks.map(({ x, y, z = 0 }) => ({
             x,
             y: y * landmarkAspect,
