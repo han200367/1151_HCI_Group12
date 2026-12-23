@@ -3,7 +3,7 @@ export const assets = {
   pine: './assets/pine.png',
   pineColor: './assets/pine_color.png',
   seal: './assets/seal.png',
-  calligraphy: './assets/calligraphy.ttf',
+  calligraphy: './assets/fonts/calligraphy.subset.woff2',
   model: './models/gesture_recognizer.task',
   wasm: './wasm',
 };

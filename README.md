@@ -96,7 +96,7 @@ npm run preview
 
 - 畫作：`public/assets/painting.png`
 - 印章：`public/assets/seal.png`
-- 書法字型：`public/assets/calligraphy.ttf`
+- 書法字型：`public/assets/fonts/calligraphy.subset.woff2`、楷體：`public/assets/fonts/kai.subset.woff2`。為了加快載入，只保留頁面用到的字；原始字型在 `fonts-src/`，修改詩句、詞彙或展牌文字後請執行 `pip install fonttools brotli && python scripts/subset_fonts.py` 重新產生。
 - 手勢模型：`public/models/gesture_recognizer.task`
 
 畫作圖檔來源：國立故宮博物院典藏《山水》軸（唐寅）：

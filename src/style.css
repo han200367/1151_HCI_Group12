@@ -1,12 +1,12 @@
 @font-face {
   font-family: Calligraphy;
-  src: url('../assets/calligraphy.ttf') format('truetype');
+  src: url('../assets/fonts/calligraphy.subset.woff2') format('woff2');
   font-display: swap;
 }
 
 @font-face {
   font-family: ExhibitionKai;
-  src: url('../assets/kai.ttf') format('truetype');
+  src: url('../assets/fonts/kai.subset.woff2') format('woff2');
   font-display: swap;
 }
 

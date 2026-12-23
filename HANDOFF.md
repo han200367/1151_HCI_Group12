@@ -22,7 +22,7 @@
 | --- | --- |
 | 畫作 | `public/assets/painting.png` |
 | 印章 | `public/assets/seal.png` |
-| 書法字型 | `public/assets/calligraphy.ttf` |
+| 書法字型 | `public/assets/fonts/calligraphy.subset.woff2`（由 `fonts-src/calligraphy.ttf` 經 `scripts/subset_fonts.py` 產生） |
 | 手勢示意圖 | `public/assets/gestures/gesture1.png` 至 `gesture4.png` |
 | 手勢模型 | `public/models/gesture_recognizer.task` |
 | WASM | `public/wasm/` |
