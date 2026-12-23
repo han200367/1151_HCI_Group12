@@ -566,6 +566,14 @@ export function registerEffects(bus, stateMachine, elements) {
       effect = document.createElement('div');
       effect.className = `word-effect word-effect--${config.className}`;
 
+      if (config.className === 'cloud') {
+        for (const layer of ['primary', 'secondary']) {
+          const cloud = document.createElement('div');
+          cloud.className = `cloud-mist cloud-mist--${layer}`;
+          effect.append(cloud);
+        }
+      }
+
       const left = `${wordConfig.paintingPoint.x * 100}%`;
       const top = `${wordConfig.paintingPoint.y * 100}%`;
       if (config.className === 'cloud') {

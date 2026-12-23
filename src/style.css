@@ -611,100 +611,120 @@ body {
 /* =================================
    Poem Word Effects - New Version
 ================================= */
-
-.word-effects {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.word-effect {
-  position: absolute;
-  width: 170px;
-  height: 170px;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  opacity: 0;
-  will-change: transform, opacity, filter;
-}
-
-/* -------------------------
-   雲：大片水墨雲霧流動
-------------------------- */
-
 .word-effect--cloud {
-  --cloud-offset-left: 14%;
-  --cloud-offset-top: 35%;
-  --cloud-width: 90%;
-  --cloud-height: 55%;
+  --cloud-offset-left: 15%;
+  --cloud-offset-top: 25%;
+  --cloud-width: 86%;
+  --cloud-height: 41%;
+  position: absolute;
   width: var(--cloud-width);
   height: var(--cloud-height);
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 38%, transparent 92%);
-  mask-image: radial-gradient(ellipse at center, #000 38%, transparent 92%);
-  
-
-  animation: cloud-gentle-drift 9s ease-in-out infinite alternate;
-  will-change: transform;
+  transform: translate(-50%, -50%);
+  opacity: 1;
+  will-change: auto;
 }
 
-@keyframes cloud-gentle-drift {
-  0% {
-    transform: translateX(-1.5%);
-  }
-  100% {
-    transform: translateX(1.5%);
-  }
+.cloud-mist {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  will-change: transform, opacity;
 }
 
-.word-effect--cloud::before {
+.cloud-mist--secondary {
+  left: -23%;
+  margin-left: 0;
+  top: 48%;
+  width: 78%;
+  height: 56%;
+}
+
+.cloud-mist::before {
   content: "";
   position: absolute;
-  inset: 25px 5px;
-  border-radius: 50%;
+  inset: 0;
+}
+
+.cloud-mist--primary::before {
   background:
-    radial-gradient(ellipse at 30% 50%, rgba(230, 228, 216, .85), transparent 45%),
-    radial-gradient(ellipse at 55% 35%, rgba(211, 214, 207, .8), transparent 48%),
-    radial-gradient(ellipse at 70% 60%, rgba(226, 221, 207, .75), transparent 45%);
-  filter: blur(10px);
+    radial-gradient(ellipse 24% 30% at 26% 56%, rgba(255, 254, 250, .68) 0%, rgba(252, 250, 245, .44) 34%, rgba(242, 244, 242, .16) 68%, rgba(242, 244, 242, 0) 100%),
+    radial-gradient(ellipse 34% 28% at 44% 44%, rgba(255, 255, 252, .64) 0%, rgba(250, 249, 244, .40) 34%, rgba(240, 242, 240, .14) 68%, rgba(240, 242, 240, 0) 100%),
+    radial-gradient(ellipse 32% 28% at 62% 54%, rgba(255, 254, 250, .66) 0%, rgba(252, 250, 245, .42) 34%, rgba(242, 244, 242, .15) 68%, rgba(242, 244, 242, 0) 100%),
+    radial-gradient(ellipse 26% 26% at 72% 47%, rgba(252, 252, 248, .54) 0%, rgba(248, 248, 244, .32) 34%, rgba(238, 240, 240, .11) 68%, rgba(238, 240, 240, 0) 100%),
+    radial-gradient(ellipse 32% 22% at 40% 65%, rgba(255, 253, 248, .52) 0%, rgba(250, 248, 242, .30) 34%, rgba(240, 242, 240, .10) 68%, rgba(240, 242, 240, 0) 100%);
 }
 
-.word-effect--cloud::after {
-  content: "";
-  position: absolute;
-  width: 75%;
-  height: 18%;
-  left: 12%;
-  top: 36%;
-  border-radius: 50%;
-  border-top: 7px solid rgba(225, 225, 214, .65);
-  filter: blur(8px);
+.cloud-mist--secondary::before {
+  background:
+    radial-gradient(ellipse 24% 30% at 26% 56%, rgba(255, 254, 250, .54) 0%, rgba(252, 250, 245, .34) 34%, rgba(242, 244, 242, .12) 68%, rgba(242, 244, 242, 0) 100%),
+    radial-gradient(ellipse 34% 28% at 44% 44%, rgba(255, 255, 252, .50) 0%, rgba(250, 249, 244, .31) 34%, rgba(240, 242, 240, .11) 68%, rgba(240, 242, 240, 0) 100%),
+    radial-gradient(ellipse 32% 28% at 62% 54%, rgba(255, 254, 250, .52) 0%, rgba(252, 250, 245, .33) 34%, rgba(242, 244, 242, .12) 68%, rgba(242, 244, 242, 0) 100%),
+    radial-gradient(ellipse 26% 26% at 72% 47%, rgba(252, 252, 248, .42) 0%, rgba(248, 248, 244, .25) 34%, rgba(238, 240, 240, .09) 68%, rgba(238, 240, 240, 0) 100%),
+    radial-gradient(ellipse 32% 22% at 40% 65%, rgba(255, 253, 248, .40) 0%, rgba(250, 248, 242, .23) 34%, rgba(240, 242, 240, .08) 68%, rgba(240, 242, 240, 0) 100%);
 }
 
-.word-effect--cloud.is-replaying {
-  animation: cloud-flow 6s ease-out forwards;
+.word-effect--cloud.is-replaying .cloud-mist--primary {
+  animation: cloud-primary-flow 6s ease-in-out forwards;
 }
 
-@keyframes cloud-flow {
+.word-effect--cloud.is-replaying .cloud-mist--secondary {
+  animation: cloud-secondary-flow 5.75s ease-in-out .25s forwards;
+}
+
+@keyframes cloud-primary-flow {
   0% {
     opacity: 0;
-    transform: translate(-50%, -50%) translate(-35px, 10px) scale(.45);
+    transform: translate3d(-36px, 6px, 0) scale(.78);
   }
 
-  35% {
+  16% {
+    opacity: .85;
+    transform: translate3d(-24px, -2px, 0) scale(1);
+  }
+
+  62% {
     opacity: 1;
-    transform: translate(-50%, -50%) translate(0, -8px) scale(1.15);
+    transform: translate3d(38px, 1px, 0) scale(1.04);
   }
 
-  70% {
-    opacity: .9;
-    transform: translate(-50%, -50%) translate(30px, 0) scale(1.45);
+  82% {
+    opacity: .85;
+    transform: translate3d(18px, -3px, 0) scale(1.02);
   }
 
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) translate(45px, -12px) scale(1.6);
+    transform: translate3d(44px, -8px, 0) scale(1.06);
+  }
+}
+
+@keyframes cloud-secondary-flow {
+  0% {
+    opacity: 0;
+    transform: translate3d(30px, 6px, 0) scale(.84);
+  }
+
+  20% {
+    opacity: .76;
+    transform: translate3d(20px, 0, 0) scale(1);
+  }
+
+  65% {
+    opacity: .92;
+    transform: translate3d(-32px, -2px, 0) scale(1.03);
+  }
+
+  84% {
+    opacity: .78;
+    transform: translate3d(-14px, -4px, 0) scale(1.01);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(-38px, -8px, 0) scale(1.05);
   }
 }
 
