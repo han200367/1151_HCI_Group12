@@ -35,25 +35,71 @@ const elements = {
   audioToggle: byId('audio-toggle'),
 };
 
+const cachedWordRects = [];
 const eventBus = new EventBus();
 const machine = new StateMachine(eventBus, {
   getWordAtPoint: (x, y) => {
     const matches = [];
-    for (const element of elements.verses.querySelectorAll('.interactive-word')) {
-      const rect = element.getBoundingClientRect();
-      const padding = tuning.wordHitPadding;
-      if (x >= rect.left - padding && x <= rect.right + padding
-        && y >= rect.top - padding && y <= rect.bottom + padding) {
+    for (const rect of cachedWordRects) {
+      if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
         matches.push({
-          word: element.dataset.interactiveWord,
-          verse: Number(element.dataset.verseIndex),
-          distance: Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2)),
+          word: rect.word,
+          verse: rect.verseIndex,
+          distance: Math.hypot(x - (rect.left + rect.right) / 2, y - (rect.top + rect.bottom) / 2),
         });
       }
     }
     return matches.sort((left, right) => left.distance - right.distance)[0] ?? null;
   },
 });
+
+let wordRectMeasurementFrame = null;
+function clearCachedWordRects() {
+  cachedWordRects.length = 0;
+  if (wordRectMeasurementFrame !== null) {
+    cancelAnimationFrame(wordRectMeasurementFrame);
+    wordRectMeasurementFrame = null;
+  }
+}
+
+function measureWordRects() {
+  if (machine.stage !== 'INTERACT') {
+    cachedWordRects.length = 0;
+    return;
+  }
+
+  const padding = tuning.wordHitPadding;
+  const rects = [...elements.verses.querySelectorAll('.interactive-word')].map((element) => {
+    const rect = element.getBoundingClientRect();
+    const transform = window.getComputedStyle(element).transform;
+    const matrix = transform === 'none' ? null : new DOMMatrixReadOnly(transform);
+    const scaleX = matrix ? Math.hypot(matrix.a, matrix.b) || 1 : 1;
+    const scaleY = matrix ? Math.hypot(matrix.c, matrix.d) || 1 : 1;
+    const width = rect.width / scaleX;
+    const height = rect.height / scaleY;
+    const left = rect.left - (matrix?.e ?? 0) + (rect.width - width) / 2;
+    const top = rect.top - (matrix?.f ?? 0) + (rect.height - height) / 2;
+
+    return {
+      word: element.dataset.interactiveWord,
+      verseIndex: Number(element.dataset.verseIndex),
+      left: left - padding,
+      right: left + width + padding,
+      top: top - padding,
+      bottom: top + height + padding,
+    };
+  });
+  cachedWordRects.splice(0, cachedWordRects.length, ...rects);
+}
+
+function scheduleWordRectMeasurement() {
+  if (machine.stage !== 'INTERACT' || wordRectMeasurementFrame !== null) return;
+  wordRectMeasurementFrame = requestAnimationFrame(() => {
+    wordRectMeasurementFrame = null;
+    measureWordRects();
+  });
+}
+
 const interpreter = new GestureInterpreter((signal) => {
   machine.handle(signal);
 }, () => machine.stage);
@@ -65,6 +111,16 @@ const debugOverlay = new DebugOverlay({
 });
 setupAudioButton(elements.audioToggle);
 registerEffects(eventBus, machine, elements);
+eventBus.on('stage:change', ({ to }) => {
+  if (to === 'INTERACT') scheduleWordRectMeasurement();
+  else clearCachedWordRects();
+});
+eventBus.on('session:reset', clearCachedWordRects);
+window.addEventListener('resize', scheduleWordRectMeasurement);
+const wordRectObserver = new ResizeObserver(scheduleWordRectMeasurement);
+wordRectObserver.observe(elements.painting);
+wordRectObserver.observe(elements.verses);
+document.fonts.ready.then(scheduleWordRectMeasurement);
 eventBus.on('session:reset', () => interpreter.reset());
 
 function resizeCanvas() {

@@ -5,15 +5,16 @@ import { playWordSound } from './audio.js';
 import { resetLocalVideos, triggerLocalVideo } from './localVideos.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
+const MIST_BLUR_PX = 3.5;
 const stageAppearance = {
-  IDLE: { mist: 0.6, blur: 3.5, saturation: 0.35, contrast: 0.92 },
-  VERSE_1: { mist: 0.45, blur: 2.8, saturation: 0.48, contrast: 0.94 },
-  VERSE_2: { mist: 0.3, blur: 2.1, saturation: 0.62, contrast: 0.96 },
-  VERSE_3: { mist: 0.15, blur: 1.4, saturation: 0.78, contrast: 0.98 },
-  VERSE_4: { mist: 0.05, blur: 0.7, saturation: 0.9, contrast: 0.99 },
-  INTERACT: { mist: 0, blur: 0, saturation: 1, contrast: 1 },
-  SEALING: { mist: 0, blur: 0, saturation: 1, contrast: 1 },
-  STAMPED: { mist: 0, blur: 0, saturation: 1, contrast: 1 },
+  IDLE: { mist: 0.6, saturation: 0.35, contrast: 0.92 },
+  VERSE_1: { mist: 0.45, saturation: 0.48, contrast: 0.94 },
+  VERSE_2: { mist: 0.3, saturation: 0.62, contrast: 0.96 },
+  VERSE_3: { mist: 0.15, saturation: 0.78, contrast: 0.98 },
+  VERSE_4: { mist: 0.05, saturation: 0.9, contrast: 0.99 },
+  INTERACT: { mist: 0, saturation: 1, contrast: 1 },
+  SEALING: { mist: 0, saturation: 1, contrast: 1 },
+  STAMPED: { mist: 0, saturation: 1, contrast: 1 },
 };
 
 export const effects = {
@@ -25,6 +26,7 @@ export const effects = {
 };
 
 export function registerEffects(bus, stateMachine, elements) {
+  elements.mistOverlay.style.setProperty('--mist-blur', `${MIST_BLUR_PX}px`);
   const renderedVerses = new Map();
   const highlightTimeouts = new Map();
   const inkLayers = new Map();
@@ -659,11 +661,10 @@ export function registerEffects(bus, stateMachine, elements) {
     if (region.expansionDelay !== undefined) {
       const timeout = window.setTimeout(() => {
         inkExpansionTimeouts.delete(index);
-        for (const inkLayer of inkLayers.values()) {
-          inkLayer.style.setProperty('--ink-expansion-duration', `${region.expansionDuration}ms`);
-          inkLayer.style.setProperty('--ink-expand-scale', String(region.expansionScale));
-          inkLayer.classList.add('is-expanding');
-        }
+        elements.mistOverlay.style.visibility = 'hidden';
+        layer.style.setProperty('--ink-expansion-duration', `${region.expansionDuration}ms`);
+        layer.style.setProperty('--ink-expand-scale', String(region.expansionScale));
+        layer.classList.add('is-expanding');
       }, region.expansionDelay);
       inkExpansionTimeouts.set(index, timeout);
     }
@@ -683,10 +684,7 @@ export function registerEffects(bus, stateMachine, elements) {
   };
   const renderState = () => {
     const appearance = stageAppearance[stateMachine.stage] ?? stageAppearance.IDLE;
-    const blur = `blur(${appearance.blur}px)`;
     elements.mistOverlay.style.opacity = String(appearance.mist);
-    elements.mistOverlay.style.backdropFilter = blur;
-    elements.mistOverlay.style.webkitBackdropFilter = blur;
     elements.paintingReveal.style.filter = `saturate(${appearance.saturation}) contrast(${appearance.contrast})`;
     elements.pineLayer.style.filter = `saturate(${appearance.saturation}) contrast(${appearance.contrast})`;
 
@@ -698,6 +696,13 @@ export function registerEffects(bus, stateMachine, elements) {
     elements.seal.style.transition = sealOpacity === '0' ? 'none' : 'opacity 160ms linear';
     elements.seal.style.opacity = sealOpacity;
   };
+
+  elements.mistOverlay.addEventListener('transitionend', (event) => {
+    if (event.target !== elements.mistOverlay || event.propertyName !== 'opacity') return;
+    if (Number.parseFloat(elements.mistOverlay.style.opacity) === 0) {
+      elements.mistOverlay.style.visibility = 'hidden';
+    }
+  });
 
   bus.on('stage:change', renderState);
   bus.on('verse:inscribed', ({ index }) => {
@@ -718,7 +723,9 @@ export function registerEffects(bus, stateMachine, elements) {
     verse.dataset.index = String(index);
     if (isFinalVerse) {
       verse.addEventListener('animationend', (event) => {
-        if (event.animationName !== 'verseFadeIn') return;
+        if (event.target !== verse || event.animationName !== 'verseFadeIn') return;
+        verse.classList.remove('is-entering');
+        verse.classList.add('is-entered');
         verseAnimationComplete = true;
         completeFinalVerseWhenReady();
       }, { once: true });
@@ -813,6 +820,7 @@ export function registerEffects(bus, stateMachine, elements) {
     elements.endingOverlay.classList.add('is-ending');
   });
   bus.on('session:reset', () => {
+    elements.mistOverlay.style.visibility = 'visible';
     effects.onReset();
     clearCooldownClasses();
     clearHighlights();

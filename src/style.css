@@ -330,12 +330,9 @@ body {
   pointer-events: none;
   opacity: .6;
   background: rgba(238, 231, 211, .58);
-  backdrop-filter: blur(3.5px);
-  -webkit-backdrop-filter: blur(3.5px);
-  transition:
-    opacity 1.8s ease-in-out,
-    backdrop-filter 1.8s ease-in-out,
-    -webkit-backdrop-filter 1.8s ease-in-out;
+  backdrop-filter: blur(var(--mist-blur, 3.5px));
+  -webkit-backdrop-filter: blur(var(--mist-blur, 3.5px));
+  transition: opacity 1.8s ease-in-out;
 }
 
 .cloud-effects {
@@ -413,6 +410,11 @@ body {
 
 .verse-line.is-entering {
   animation: verseFadeIn 1.2s ease-out forwards;
+}
+
+.verse-line.is-entered {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .interactive-word {
