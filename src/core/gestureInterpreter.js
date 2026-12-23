@@ -65,16 +65,54 @@ const isStraightFinger = (
   return cosine <= straightCosine;
 };
 
-const isPalmDown = (landmarks, scale) => {
+const measurePalmFinger = (landmarks, finger, scale, extensionRatio, straightCosine) => {
+  const joint = landmarks[finger.pip];
+  const towardBase = {
+    x: landmarks[finger.mcp].x - joint.x,
+    y: landmarks[finger.mcp].y - joint.y,
+    z: (landmarks[finger.mcp].z ?? 0) - (joint.z ?? 0),
+  };
+  const towardTip = {
+    x: landmarks[finger.tip].x - joint.x,
+    y: landmarks[finger.tip].y - joint.y,
+    z: (landmarks[finger.tip].z ?? 0) - (joint.z ?? 0),
+  };
+  const lengths = Math.hypot(towardBase.x, towardBase.y, towardBase.z)
+    * Math.hypot(towardTip.x, towardTip.y, towardTip.z);
+  const measuredExtension = distance(landmarks[finger.mcp], landmarks[finger.tip]) / scale;
+  const cosine = lengths
+    ? (
+      towardBase.x * towardTip.x
+      + towardBase.y * towardTip.y
+      + towardBase.z * towardTip.z
+    ) / lengths
+    : null;
+  const blockedBy = [];
+  if (measuredExtension < extensionRatio) blockedBy.push('finger-extension');
+  if (cosine === null || cosine > straightCosine) blockedBy.push('finger-bend');
+  return { matched: blockedBy.length === 0, measuredExtension, cosine, blockedBy };
+};
+
+const measurePalmDown = (landmarks, scale, maintaining = false) => {
   const { verseGestures: limits } = tuning;
-  const extended = fingerJoints.every((finger) => isStraightFinger(landmarks, finger, scale, {
-    extensionRatio: limits.palmDownFingerExtensionRatio,
-    straightCosine: limits.palmDownFingerStraightCosine,
-  })) && isStraightFinger(landmarks, { mcp: 2, pip: 3, tip: 4 }, scale, {
-    extensionRatio: limits.palmDownThumbExtensionRatio,
-    straightCosine: limits.palmDownThumbStraightCosine,
-  });
-  if (!extended) return false;
+  if (!landmarks || landmarks.length < 21) {
+    return { matched: false, blockedBy: ['missing-landmarks'] };
+  }
+  const extensionMultiplier = maintaining ? limits.palmDownMaintainExtensionMultiplier : 1;
+  const fingers = fingerJoints.map((finger) => measurePalmFinger(
+    landmarks,
+    finger,
+    scale,
+    limits.palmDownFingerExtensionRatio * extensionMultiplier,
+    limits.palmDownFingerStraightCosine,
+  ));
+  const thumb = measurePalmFinger(
+    landmarks,
+    { mcp: 2, pip: 3, tip: 4 },
+    scale,
+    limits.palmDownThumbExtensionRatio * extensionMultiplier,
+    limits.palmDownThumbStraightCosine,
+  );
 
   const wrist = landmarks[0];
   const indexBase = landmarks[5];
@@ -95,8 +133,30 @@ const isPalmDown = (landmarks, scale) => {
     z: first.x * second.y - first.y * second.x,
   };
   const normalLength = Math.hypot(normal.x, normal.y, normal.z);
-  return normalLength > 0
-    && Math.abs(normal.y) / normalLength >= limits.palmDownVerticalRatio;
+  const verticalRatio = normalLength > 0 ? Math.abs(normal.y) / normalLength : null;
+  const blockedBy = [];
+  fingers.forEach((finger, index) => {
+    finger.blockedBy.forEach((reason) => blockedBy.push(`finger-${index + 1}-${reason}`));
+  });
+  thumb.blockedBy.forEach((reason) => blockedBy.push(`thumb-${reason}`));
+  const minVerticalRatio = maintaining
+    ? limits.palmDownMaintainVerticalRatio
+    : limits.palmDownVerticalRatio;
+  if (verticalRatio === null || verticalRatio < minVerticalRatio) {
+    blockedBy.push('palm-orientation');
+  }
+  return {
+    matched: blockedBy.length === 0,
+    blockedBy,
+    fingerExtensionRatios: fingers.map(({ measuredExtension }) => measuredExtension),
+    thumbExtensionRatio: thumb.measuredExtension,
+    verticalRatio,
+    thresholds: {
+      fingerExtensionRatio: limits.palmDownFingerExtensionRatio * extensionMultiplier,
+      thumbExtensionRatio: limits.palmDownThumbExtensionRatio * extensionMultiplier,
+      verticalRatio: minVerticalRatio,
+    },
+  };
 };
 
 const measureBeakGesture = (landmarks, scale) => {
@@ -258,7 +318,8 @@ export class GestureInterpreter {
     if (stage === 'VERSE_3') {
       const poseId = `${stage}:${verseGestures.zStroke}`;
       const completed = this.observeZStroke(hands, timestamp);
-      const activePoseIds = this.zStroke || completed ? new Set([poseId]) : new Set();
+      const strokeActive = this.zStroke !== null && this.zStroke.phase !== 'idle';
+      const activePoseIds = strokeActive || completed ? new Set([poseId]) : new Set();
       this.reportVersePoses(activePoseIds);
       if (completed) this.triggerVerse(verseGestures.zStroke, timestamp, poseId);
       return;
@@ -271,14 +332,59 @@ export class GestureInterpreter {
     for (const hand of hands) {
       const landmarks = hand.gestureLandmarks;
       if (!landmarks || landmarks.length < 21) {
-        if (stage === 'VERSE_2') {
+        if (stage === 'VERSE_1') {
+          let candidate = this.verseCandidates.get(hand.id);
+          if (candidate?.gesture === 'palmPress'
+            && candidate.badSince !== null
+            && timestamp - candidate.badSince > tuning.verseGestures.palmDownGraceMs) {
+            this.verseCandidates.delete(hand.id);
+            candidate = null;
+          }
+          if (candidate?.gesture === 'palmPress') {
+            this.observePalmPress(hand.id, null, 0, timestamp, false);
+            if (this.verseCandidates.has(hand.id)) {
+              matchingHands.add(hand.id);
+              activePoseIds.add(`${stage}:palmPress`);
+            }
+          }
+        } else if (stage === 'VERSE_2') {
           beakDiagnostics.push({ handId: hand.id, blockedBy: ['missing-landmarks'] });
         }
         continue;
       }
       const scale = palmSize(landmarks);
       let gesture;
-      if (stage === 'VERSE_1' && isPalmDown(landmarks, scale)) gesture = 'palmPress';
+      if (stage === 'VERSE_1') {
+        let candidate = this.verseCandidates.get(hand.id);
+        if (candidate?.gesture === 'palmPress'
+          && candidate.badSince !== null
+          && timestamp - candidate.badSince > tuning.verseGestures.palmDownGraceMs) {
+          this.verseCandidates.delete(hand.id);
+          candidate = null;
+        }
+        const palmDown = measurePalmDown(landmarks, scale, Boolean(candidate));
+        if (tuning.debug.enabled) {
+          this.logGestureDebug(stage, {
+            handId: hand.id,
+            ...palmDown,
+            palmSize: scale,
+            palmWidth: distance(landmarks[5], landmarks[17]),
+            postureDurationMs: candidate?.postureMs ?? 0,
+          }, timestamp);
+        }
+        if (!palmDown.matched && !candidate) continue;
+        const completed = this.observePalmPress(hand.id, landmarks, scale, timestamp, palmDown.matched);
+        candidate = this.verseCandidates.get(hand.id);
+        if (palmDown.matched || candidate) {
+          matchingHands.add(hand.id);
+          activePoseIds.add(`${stage}:palmPress`);
+        }
+        if (completed) {
+          completedVerse = { index: verseGestures.palmPress, poseId: `${stage}:palmPress` };
+          break;
+        }
+        continue;
+      }
       if (stage === 'VERSE_2') {
         const beak = measureBeakGesture(landmarks, scale);
         const candidate = this.verseCandidates.get(hand.id);
@@ -323,7 +429,21 @@ export class GestureInterpreter {
     }
 
     for (const id of this.verseCandidates.keys()) {
-      if (!matchingHands.has(id)) this.verseCandidates.delete(id);
+      if (matchingHands.has(id)) continue;
+      const candidate = this.verseCandidates.get(id);
+      if (stage === 'VERSE_1' && candidate?.gesture === 'palmPress') {
+        if (candidate.badSince === null) {
+          candidate.badSince = timestamp;
+          candidate.lastPostureMatched = false;
+          candidate.lastFrameAt = timestamp;
+        }
+        if (timestamp - candidate.badSince <= tuning.verseGestures.palmDownGraceMs) {
+          matchingHands.add(id);
+          activePoseIds.add(`${stage}:palmPress`);
+          continue;
+        }
+      }
+      this.verseCandidates.delete(id);
     }
     if (stage === 'VERSE_2') {
       this.logGestureDebug(stage, this.beakDebugDetails(beakDiagnostics), timestamp);
@@ -365,25 +485,21 @@ export class GestureInterpreter {
   observeZStroke(hands, timestamp) {
     const limits = tuning.verseGestures;
     let stroke = this.zStroke;
-    if (stroke && timestamp - stroke.startedAt > limits.zStrokeMaxDurationMs) {
-      stroke = null;
-      this.zStroke = null;
-    }
-    if (stroke && timestamp - stroke.lastSeenAt > limits.zStrokeNoHandResetMs) {
-      stroke = null;
-      this.zStroke = null;
+    const handsWithPoint = hands.filter(({ gestureLandmarks }) => gestureLandmarks?.[8]);
+    let hand = stroke && stroke.phase !== 'idle'
+      ? handsWithPoint.find(({ id }) => id === stroke.handId)
+      : null;
+    if (!hand && handsWithPoint.length) {
+      hand = handsWithPoint[0];
+      if (stroke?.handId !== hand.id) stroke = null;
     }
 
-    const hand = hands[0];
-    const landmarks = hand?.gestureLandmarks;
-    const point = landmarks?.[8];
-    if (!hand || !point) {
-      if (stroke) {
+    if (!hand) {
+      if (stroke && stroke.phase !== 'idle') {
         if (stroke.missingSince === null) stroke.missingSince = timestamp;
-        if (timestamp - stroke.missingSince > limits.zStrokeNoHandResetMs) {
-          this.zStroke = null;
-          stroke = null;
-        }
+        if (timestamp - stroke.missingSince > limits.zStrokeNoHandResetMs) this.zStroke = null;
+      } else if (stroke) {
+        this.zStroke = null;
       }
       this.logGestureDebug('VERSE_3', {
         phase: stroke?.phase ?? 'idle',
@@ -391,109 +507,257 @@ export class GestureInterpreter {
         missingForMs: stroke?.missingSince === null || !stroke ? 0 : timestamp - stroke.missingSince,
         blockedBy: ['waiting-for-hand'],
       }, timestamp);
-      return;
+      return false;
     }
 
-    const currentPoint = { x: point.x, y: point.y };
+    const rawPoint = { x: hand.gestureLandmarks[8].x, y: hand.gestureLandmarks[8].y };
     if (!stroke || stroke.handId !== hand.id) {
       this.zStroke = {
         handId: hand.id,
-        phase: 'first-horizontal',
-        startedAt: timestamp,
-        lastSeenAt: timestamp,
-        anchor: currentPoint,
-        direction: 0,
+        phase: 'idle',
+        rest: rawPoint,
+        smoothPoint: rawPoint,
         missingSince: null,
       };
       return;
     }
 
     if (stroke.missingSince !== null) {
-      stroke.anchor = currentPoint;
-      stroke.lastSeenAt = timestamp;
+      if (timestamp - stroke.missingSince > limits.zStrokeNoHandResetMs) {
+        this.zStroke = {
+          handId: hand.id,
+          phase: 'idle',
+          rest: rawPoint,
+          smoothPoint: rawPoint,
+          missingSince: null,
+        };
+        return;
+      }
       stroke.missingSince = null;
-      return;
     }
 
-    stroke.lastSeenAt = timestamp;
-    const dx = currentPoint.x - stroke.anchor.x;
-    const dy = currentPoint.y - stroke.anchor.y;
-    const movement = Math.hypot(dx, dy);
-    if (movement < limits.zStrokeJitterRatio) return;
+    const previousPoint = stroke.smoothPoint;
+    const point = {
+      x: previousPoint.x + limits.zStrokeSmoothing * (rawPoint.x - previousPoint.x),
+      y: previousPoint.y + limits.zStrokeSmoothing * (rawPoint.y - previousPoint.y),
+    };
+    stroke.smoothPoint = point;
 
-    if (stroke.phase === 'first-horizontal'
-      && Math.abs(dx) >= limits.zStrokeHorizontalRatio
-      && Math.abs(dx) >= Math.abs(dy)) {
-      stroke.direction = Math.sign(dx);
-      stroke.phase = 'second-down';
-      stroke.anchor = currentPoint;
-    } else if (stroke.phase === 'first-horizontal'
-      && Math.abs(dy) >= limits.zStrokeDownRatio
-      && Math.abs(dy) > Math.abs(dx)) {
-      stroke.anchor = currentPoint;
-    } else if (stroke.phase === 'second-down'
-      && dy >= limits.zStrokeDownRatio
-      && dx * stroke.direction <= -limits.zStrokeReverseRatio) {
-      stroke.phase = 'third-horizontal';
-      stroke.anchor = currentPoint;
-    } else if (stroke.phase === 'third-horizontal'
-      && dx * stroke.direction >= limits.zStrokeHorizontalRatio
-      && Math.abs(dx) >= Math.abs(dy) * limits.zStrokeFinalSlopeRatio) {
-      this.logGestureDebug('VERSE_3', {
-        phase: 'complete',
+    const resetAtPoint = () => {
+      this.zStroke = {
         handId: hand.id,
-        direction: stroke.direction,
-        dx,
-        dy,
-        elapsedMs: timestamp - stroke.startedAt,
-      }, timestamp);
-      return true;
+        phase: 'idle',
+        rest: point,
+        smoothPoint: point,
+        missingSince: null,
+      };
+    };
+
+    if (stroke.phase !== 'idle') {
+      if (timestamp - stroke.startedAt > limits.zStrokeMaxDurationMs
+        || ((stroke.phase === 'seg2' || stroke.phase === 'seg3')
+          && timestamp - stroke.lastProgressAt > limits.zStrokeStallMs)) {
+        resetAtPoint();
+        return false;
+      }
+      stroke.minX = Math.min(stroke.minX, point.x);
+      stroke.maxX = Math.max(stroke.maxX, point.x);
+      stroke.minY = Math.min(stroke.minY, point.y);
+      stroke.maxY = Math.max(stroke.maxY, point.y);
+    }
+
+    if (stroke.phase === 'idle') {
+      const dx = point.x - stroke.rest.x;
+      const dy = point.y - stroke.rest.y;
+      if (Math.hypot(dx, dy) < limits.zStrokeStartMoveRatio) return false;
+      if (dx !== 0
+        && Math.abs(dy) <= limits.zStrokeHorizontalSlopeMax * Math.abs(dx)
+          + limits.zStrokeVerticalTolerance) {
+        const start = { ...stroke.rest };
+        this.zStroke = {
+          handId: hand.id,
+          phase: 'seg1',
+          smoothPoint: point,
+          A: start,
+          E: point,
+          direction: Math.sign(dx),
+          width1: 0,
+          startedAt: timestamp,
+          lastProgressAt: timestamp,
+          minX: Math.min(start.x, point.x),
+          maxX: Math.max(start.x, point.x),
+          minY: Math.min(start.y, point.y),
+          maxY: Math.max(start.y, point.y),
+          missingSince: null,
+        };
+      } else {
+        stroke.rest = point;
+      }
+      return false;
+    }
+
+    if (stroke.phase === 'seg1') {
+      if (point.x * stroke.direction > stroke.E.x * stroke.direction) {
+        stroke.E = point;
+      }
+      const width1 = (stroke.E.x - stroke.A.x) * stroke.direction;
+      const retreat = (stroke.E.x - point.x) * stroke.direction;
+      if (width1 >= limits.zStrokeMinWidthRatio
+        && retreat > limits.zStrokeRetreatRatio
+        && point.y - stroke.E.y > 0) {
+        stroke.phase = 'seg2';
+        stroke.B = stroke.E;
+        stroke.C = stroke.E;
+        stroke.width1 = width1;
+        stroke.diagonalMaxY = point.y;
+        stroke.lastProgressAt = timestamp;
+      } else {
+        const horizontalAllowance = limits.zStrokeHorizontalSlopeMax * Math.abs(point.x - stroke.A.x)
+          + limits.zStrokeVerticalTolerance;
+        if (Math.abs(point.y - stroke.A.y) > horizontalAllowance) {
+          resetAtPoint();
+          return false;
+        }
+      }
+    } else if (stroke.phase === 'seg2') {
+      if ((point.x - stroke.B.x) * stroke.direction > 0
+        || point.y < stroke.B.y - limits.zStrokeVerticalTolerance) {
+        resetAtPoint();
+        return false;
+      }
+      const oldCProjection = stroke.C.x * stroke.direction;
+      const newProjection = point.x * stroke.direction;
+      if (newProjection < oldCProjection - limits.zStrokeJitterRatio
+        || (Math.abs(newProjection - oldCProjection) <= limits.zStrokeJitterRatio
+          && point.y > stroke.C.y + limits.zStrokeJitterRatio)) {
+        stroke.C = point;
+        stroke.lastProgressAt = timestamp;
+      }
+      if (point.y > stroke.diagonalMaxY + limits.zStrokeJitterRatio) {
+        stroke.diagonalMaxY = point.y;
+        stroke.lastProgressAt = timestamp;
+      }
+      const diagonalWidth = (stroke.B.x - stroke.C.x) * stroke.direction;
+      const requiredDiagonalWidth = Math.max(
+        limits.zStrokeMinDiagonalRatio,
+        limits.zStrokeDiagonalWidthRatio * stroke.width1,
+      );
+      if (diagonalWidth >= requiredDiagonalWidth
+        && stroke.C.y - stroke.B.y >= limits.zStrokeMinHeightRatio
+        && (point.x - stroke.C.x) * stroke.direction > limits.zStrokeRetreatRatio) {
+        stroke.phase = 'seg3';
+        stroke.lastProgressAt = timestamp;
+        stroke.finalProgress = (point.x - stroke.C.x) * stroke.direction;
+      }
+    } else if (stroke.phase === 'seg3') {
+      const forward = (point.x - stroke.C.x) * stroke.direction;
+      if (forward > stroke.finalProgress + limits.zStrokeJitterRatio) {
+        stroke.finalProgress = forward;
+        stroke.lastProgressAt = timestamp;
+      }
+      const requiredFinalWidth = Math.max(
+        limits.zStrokeMinFinalWidthRatio,
+        limits.zStrokeFinalWidthRatio * stroke.width1,
+      );
+      const horizontalAllowance = limits.zStrokeHorizontalSlopeMax
+        * Math.abs(point.x - stroke.C.x)
+        + limits.zStrokeVerticalTolerance;
+      if (forward >= requiredFinalWidth
+        && Math.abs(point.y - stroke.C.y) <= horizontalAllowance) {
+        const width = stroke.maxX - stroke.minX;
+        const height = stroke.maxY - stroke.minY;
+        if (width >= limits.zStrokeMinWidthRatio
+          && height >= limits.zStrokeMinHeightRatio
+          && height / width >= limits.zStrokeMinAspectRatio) {
+          this.logGestureDebug('VERSE_3', {
+            phase: 'complete',
+            handId: hand.id,
+            direction: stroke.direction,
+            width,
+            height,
+            elapsedMs: timestamp - stroke.startedAt,
+          }, timestamp);
+          resetAtPoint();
+          return true;
+        }
+      }
     }
 
     this.logGestureDebug('VERSE_3', {
-      phase: stroke.phase,
+      phase: this.zStroke?.phase ?? stroke.phase,
       handId: hand.id,
       direction: stroke.direction,
-      dx,
-      dy,
-      elapsedMs: timestamp - stroke.startedAt,
+      x: point.x,
+      y: point.y,
+      elapsedMs: stroke.phase === 'idle' ? 0 : timestamp - stroke.startedAt,
       thresholds: {
-        zStrokeHorizontalRatio: limits.zStrokeHorizontalRatio,
-        zStrokeDownRatio: limits.zStrokeDownRatio,
-        zStrokeReverseRatio: limits.zStrokeReverseRatio,
+        zStrokeStartMoveRatio: limits.zStrokeStartMoveRatio,
+        zStrokeRetreatRatio: limits.zStrokeRetreatRatio,
+        zStrokeMinWidthRatio: limits.zStrokeMinWidthRatio,
+        zStrokeMinHeightRatio: limits.zStrokeMinHeightRatio,
+        zStrokeMinAspectRatio: limits.zStrokeMinAspectRatio,
+        zStrokeHorizontalSlopeMax: limits.zStrokeHorizontalSlopeMax,
+        zStrokeVerticalTolerance: limits.zStrokeVerticalTolerance,
+        zStrokeStallMs: limits.zStrokeStallMs,
         zStrokeMaxDurationMs: limits.zStrokeMaxDurationMs,
       },
     }, timestamp);
+    return false;
   }
 
-  observePalmPress(id, landmarks, scale, timestamp) {
+  observePalmPress(id, landmarks, scale, timestamp, postureMatched = true) {
     let candidate = this.verseCandidates.get(id);
     if (!candidate || candidate.gesture !== 'palmPress') {
-      this.verseCandidates.set(id, { gesture: 'palmPress', phase: 'hold', startedAt: timestamp });
+      if (!postureMatched || !landmarks) return false;
+      this.verseCandidates.set(id, {
+        gesture: 'palmPress',
+        phase: 'hold',
+        postureMs: 0,
+        lastFrameAt: timestamp,
+        lastPostureMatched: true,
+        badSince: null,
+        smoothedYs: [landmarks[0].y, landmarks[9].y],
+        pressSamples: [{ at: timestamp, ys: [landmarks[0].y, landmarks[9].y] }],
+      });
       return false;
     }
+
+    const deltaMs = Math.max(0, timestamp - candidate.lastFrameAt);
+    if (candidate.lastPostureMatched) candidate.postureMs += deltaMs;
+    candidate.lastFrameAt = timestamp;
+    if (!postureMatched || !landmarks) {
+      if (candidate.badSince === null) candidate.badSince = timestamp;
+      candidate.lastPostureMatched = false;
+      if (timestamp - candidate.badSince > tuning.verseGestures.palmDownGraceMs) {
+        this.verseCandidates.delete(id);
+      }
+      return false;
+    }
+
+    if (candidate.badSince !== null
+      && timestamp - candidate.badSince > tuning.verseGestures.palmDownGraceMs) {
+      this.verseCandidates.delete(id);
+      return false;
+    }
+    candidate.badSince = null;
+    candidate.lastPostureMatched = true;
+    const rawYs = [landmarks[0].y, landmarks[9].y];
+    candidate.smoothedYs = candidate.smoothedYs.map((previous, point) => (
+      previous + tuning.verseGestures.pressSmoothing * (rawYs[point] - previous)
+    ));
+    candidate.pressSamples.push({ at: timestamp, ys: [...candidate.smoothedYs] });
+    const windowStart = timestamp - tuning.verseGestures.pressWindowMs;
+    candidate.pressSamples = candidate.pressSamples.filter(({ at }) => at >= windowStart);
 
     if (candidate.phase === 'hold') {
-      if (timestamp - candidate.startedAt < tuning.verseGestures.palmDownHoldMs) return false;
+      if (candidate.postureMs < tuning.verseGestures.palmDownHoldMs) return false;
       candidate.phase = 'press';
-      candidate.anchorYs = [landmarks[0].y, landmarks[9].y];
-      candidate.lastYs = [...candidate.anchorYs];
-      candidate.maxYs = [...candidate.anchorYs];
-      return false;
     }
 
-    const currentYs = [landmarks[0].y, landmarks[9].y];
-    for (let point = 0; point < currentYs.length; point += 1) {
-      if (currentYs[point] < candidate.lastYs[point] - scale * tuning.verseGestures.pressJitterRatio) {
-        candidate.anchorYs[point] = currentYs[point];
-        candidate.maxYs[point] = currentYs[point];
-      }
-      candidate.lastYs[point] = currentYs[point];
-      candidate.maxYs[point] = Math.max(candidate.maxYs[point], currentYs[point]);
-    }
-    return candidate.maxYs.some((maxY, point) => (
-      maxY - candidate.anchorYs[point] >= scale * tuning.verseGestures.pressDistanceRatio
-    ));
+    return candidate.smoothedYs.some((currentY, point) => {
+      const minimumY = Math.min(...candidate.pressSamples.map(({ ys }) => ys[point]));
+      return currentY - minimumY >= scale * tuning.verseGestures.pressDistanceRatio;
+    });
   }
 
   observeStableGesture(id, gesture, timestamp, holdMs) {
