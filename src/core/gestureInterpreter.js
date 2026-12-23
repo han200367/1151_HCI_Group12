@@ -244,11 +244,6 @@ const isSmileL = (landmarks, scale) => {
   };
 };
 
-// 給游標圖示用：與第四句同一組 Smile-L（比 7）判定。
-export const matchesSmileL = (landmarks) => (
-  Boolean(landmarks && landmarks.length >= 21) && isSmileL(landmarks, palmSize(landmarks)).matched
-);
-
 export class GestureInterpreter {
   constructor(sendSignal, getStage = () => 'IDLE') {
     this.send = sendSignal;
