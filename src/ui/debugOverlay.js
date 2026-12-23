@@ -1,6 +1,8 @@
 import { tuning } from '../config/tuning.js';
 import { words } from '../config/words.js';
 import { revealRegions } from '../config/revealRegions.js';
+import { classifyHandPose } from './handPose.js';
+import { createHandGlyphSprites } from './handGlyphs.js';
 
 const MIN_CUTOFF = 1.0;
 const FILTER_BETA = 0.007;
@@ -58,12 +60,13 @@ const PAPER_HALO_ALPHA = 0.18;
 const PAPER_HALO_RADIUS_PX = 29;
 const PAPER_HALO_MIDDLE_STOP = 0.7;
 const PAPER_HALO_MIDDLE_ALPHA_RATIO = 0.35;
-const MAIN_HEAD_SIZE_PX = 42;
-const SECONDARY_HEAD_SIZE_PX = 52;
-const MAIN_HEAD_ALPHA = 1;
-const SECONDARY_HEAD_ALPHA = 0.6;
-const MAIN_ROTATION_RAD_PER_SECOND = 0.04;
+const SECONDARY_HEAD_SIZE_PX = 60;
+const SECONDARY_HEAD_ALPHA = 0.55;
 const SECONDARY_ROTATION_RAD_PER_SECOND = -0.035;
+const HAND_GLYPH_SIZE_PX = 64;
+const POSE_STABLE_MS = 80;
+const POSE_FADE_MS = 160;
+const POSE_POP_SCALE = 0.14;
 const BREATH_SCALE_AMPLITUDE = 0.025;
 const BREATH_ANGULAR_SPEED = 0.7;
 const MIN_FILTER_DELTA_SECONDS = 0.001;
@@ -200,7 +203,25 @@ function createCursorState(hand, now) {
     missingAt: null,
     seenFrame: 0,
     position: { x: hand.x, y: hand.y },
+    pose: 'open',
+    previousPose: null,
+    poseChangedAt: -Infinity,
+    candidatePose: 'open',
+    candidatePoseSince: now,
   };
+}
+
+function updatePose(state, hand, now) {
+  const pose = classifyHandPose(hand, state.pose);
+  if (pose !== state.candidatePose) {
+    state.candidatePose = pose;
+    state.candidatePoseSince = now;
+  }
+  if (pose !== state.pose && now - state.candidatePoseSince >= POSE_STABLE_MS) {
+    state.previousPose = state.pose;
+    state.pose = pose;
+    state.poseChangedAt = now;
+  }
 }
 
 function relockCursor(state, hand, now) {
@@ -401,6 +422,7 @@ export class DebugOverlay {
       desynchronized: CURSOR_CTX_DESYNCHRONIZED,
     });
     this.cursorSprites = createCursorSprites();
+    this.handSprites = createHandGlyphSprites();
     this.tailSprite = createTailSprite();
     this.debug = tuning.debug.enabled;
     this.debugDirty = false;
@@ -458,6 +480,8 @@ export class DebugOverlay {
       state.position.x = state.x;
       state.position.y = state.y;
       state.seenFrame = this.frameSequence;
+      updatePose(state, hand, now);
+      hand.pose = state.pose;
       if (verdict !== 'reject') emitTrail(state, now);
     }
 
@@ -517,21 +541,33 @@ export class DebugOverlay {
         const breath = 1 + Math.sin(seconds * BREATH_ANGULAR_SPEED) * BREATH_SCALE_AMPLITUDE;
         drawStamp(
           context,
-          this.cursorSprites[0],
-          state.x,
-          state.y,
-          MAIN_HEAD_SIZE_PX * breath,
-          seconds * MAIN_ROTATION_RAD_PER_SECOND,
-          MAIN_HEAD_ALPHA * headAlpha,
-        );
-        drawStamp(
-          context,
           this.cursorSprites[1],
           state.x,
           state.y,
           SECONDARY_HEAD_SIZE_PX * breath,
           seconds * SECONDARY_ROTATION_RAD_PER_SECOND,
           SECONDARY_HEAD_ALPHA * headAlpha,
+        );
+        const poseProgress = smooth01((now - state.poseChangedAt) / POSE_FADE_MS);
+        if (poseProgress < 1 && state.previousPose) {
+          drawStamp(
+            context,
+            this.handSprites[state.previousPose],
+            state.x,
+            state.y,
+            HAND_GLYPH_SIZE_PX * breath,
+            0,
+            (1 - poseProgress) * headAlpha,
+          );
+        }
+        drawStamp(
+          context,
+          this.handSprites[state.pose],
+          state.x,
+          state.y,
+          HAND_GLYPH_SIZE_PX * breath * (1 + POSE_POP_SCALE * (1 - poseProgress)),
+          0,
+          poseProgress * headAlpha,
         );
         keepAnimating = state.missingAt === null || headAlpha > 0;
       }

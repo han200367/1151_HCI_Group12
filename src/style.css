@@ -1,12 +1,12 @@
 @font-face {
   font-family: Calligraphy;
-  src: url('../assets/calligraphy.ttf') format('truetype');
+  src: url('../assets/fonts/calligraphy.subset.woff2') format('woff2');
   font-display: swap;
 }
 
 @font-face {
   font-family: ExhibitionKai;
-  src: url('../assets/kai.ttf') format('truetype');
+  src: url('../assets/fonts/kai.subset.woff2') format('woff2');
   font-display: swap;
 }
 
@@ -640,8 +640,59 @@ body {
   pointer-events: none;
 }
 
-#camera-video {
-  display: none !important;
+/* 左上角相機預覽（按 C 切換） */
+.camera-preview {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 30;
+  width: clamp(140px, 14vw, 210px);
+  margin: 0;
+  padding: 5px 5px 0;
+  border: 1px solid rgba(100, 78, 48, .35);
+  border-radius: 6px;
+  background: rgba(248, 241, 225, .88);
+  box-shadow: 0 4px 14px rgba(52, 47, 41, .18);
+  pointer-events: none;
+  backdrop-filter: blur(5px);
+}
+
+.camera-preview[hidden] {
+  display: none;
+}
+
+.camera-preview__viewport {
+  position: relative;
+  aspect-ratio: var(--camera-aspect, 4 / 3);
+  overflow: hidden;
+  border-radius: 3px;
+  background: #3a342d;
+}
+
+.camera-preview__viewport video,
+.camera-preview__viewport canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.camera-preview__viewport video {
+  object-fit: cover;
+  transform: scaleX(-1);
+  filter: saturate(.55) sepia(.18);
+}
+
+.camera-preview__label {
+  padding: 4px 2px 5px;
+  color: #51432f;
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-align: center;
+}
+
+.camera-preview.is-error .camera-preview__label {
+  color: #a03a2a;
 }
 
 @media (max-width: 900px) {
