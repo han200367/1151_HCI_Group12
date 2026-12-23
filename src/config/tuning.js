@@ -7,7 +7,7 @@ export const tuning = {
     rotate: false,
   },
   verseGestures: {
-    cooldownMs: 600,
+    cooldownMs: 2800,
     fingerExtensionRatio: 0.65,
     fingerStraightCosine: -0.45,
     palmDownFingerExtensionRatio: 0.55,

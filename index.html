@@ -13,40 +13,50 @@
 
 <body>
   <main id="stage" class="stage">
-    <aside class="museum-label" aria-labelledby="artwork-title">
-      <header class="label-header">
-        <h1 id="artwork-title">詩中有畫</h1>
-        <p class="subtitle">明 唐寅《山水》軸</p>
-        <p class="collection">國立故宮博物院藏（65.5 × 130.1 cm）</p>
-      </header>
-      <p class="label-description">原作包含唐寅自題與乾隆御題，本互動展品將題跋隱藏，由觀展者透過手勢親自題詩。</p>
-      <section class="label-guide" aria-labelledby="guide-title">
-        <h2 id="guide-title">互動流程</h2>
-        <p class="guide-intro">請於鏡頭前依序比出手勢，喚醒四句詩：</p>
-        <ol class="guide-steps" aria-label="互動步驟">
-          <li class="guide-step">
-            <span class="gesture-frame"><img src="./assets/gestures/gesture1.webp" alt="" /></span>
-            <p>一、掌心朝下，緩緩下移</p>
-          </li>
-          <li class="guide-step">
-            <span class="gesture-frame"><img src="./assets/gestures/gesture2.webp" alt="" /></span>
-            <p>二、四指併攏，輕捏拇指</p>
-          </li>
-          <li class="guide-step">
-            <span class="gesture-frame"><img src="./assets/gestures/gesture3.webp" alt="" /></span>
-            <p>三、於空中輕劃 Z 字</p>
-          </li>
-          <li class="guide-step">
-            <span class="gesture-frame"><img src="./assets/gestures/gesture4.webp" alt="" /></span>
-            <p>四、虎口朝上，展指比 7</p>
-          </li>
-        </ol>
-      </section>
-      <div class="label-footer">
-        <p>詩成後，可輕捏詩詞觸發畫中呼應。</p>
-        <p>握拳維持三秒可鈐印落款，結束體驗。</p>
-      </div>
-    </aside>
+    <div class="left-column">
+      <figure id="camera-preview" class="camera-preview" aria-label="相機畫面">
+        <div class="camera-preview__viewport">
+          <video id="camera-video" autoplay playsinline muted></video>
+          <canvas id="camera-preview-canvas" aria-hidden="true"></canvas>
+        </div>
+        <figcaption id="camera-preview-label" class="camera-preview__label" aria-live="polite"></figcaption>
+      </figure>
+
+      <aside class="museum-label" aria-labelledby="artwork-title">
+        <header class="label-header">
+          <h1 id="artwork-title">詩中有畫</h1>
+          <p class="subtitle">明 唐寅《山水》軸</p>
+          <p class="collection">國立故宮博物院藏（65.5 × 130.1 cm）</p>
+        </header>
+        <p class="label-description">原作包含唐寅自題與乾隆御題，本互動展品將題跋隱藏，由觀展者透過手勢親自題詩。</p>
+        <section class="label-guide" aria-labelledby="guide-title">
+          <h2 id="guide-title">互動流程</h2>
+          <p class="guide-intro">請於鏡頭前依序比出手勢，喚醒四句詩：</p>
+          <ol class="guide-steps" aria-label="互動步驟">
+            <li class="guide-step">
+              <span class="gesture-frame"><img src="./assets/gestures/gesture1.webp" alt="" /></span>
+              <p>一、掌心朝下，緩緩下移</p>
+            </li>
+            <li class="guide-step">
+              <span class="gesture-frame"><img src="./assets/gestures/gesture2.webp" alt="" /></span>
+              <p>二、四指併攏，輕捏拇指</p>
+            </li>
+            <li class="guide-step">
+              <span class="gesture-frame"><img src="./assets/gestures/gesture3.webp" alt="" /></span>
+              <p>三、於空中輕劃 Z 字</p>
+            </li>
+            <li class="guide-step">
+              <span class="gesture-frame"><img src="./assets/gestures/gesture4.webp" alt="" /></span>
+              <p>四、虎口朝上，展指比 7</p>
+            </li>
+          </ol>
+        </section>
+        <div class="label-footer">
+          <p>詩成後，可輕捏詩詞觸發畫中呼應。</p>
+          <p>握拳維持三秒可鈐印落款，結束體驗。</p>
+        </div>
+      </aside>
+    </div>
 
     <section id="painting-frame" class="painting-frame" aria-label="唐寅《山水》互動畫作">
       <div id="painting" class="painting">
@@ -91,14 +101,6 @@
         <canvas id="gesture-canvas" aria-label="手勢與除錯資訊"></canvas>
       </div>
     </section>
-
-    <figure id="camera-preview" class="camera-preview" aria-label="相機畫面">
-      <div class="camera-preview__viewport">
-        <video id="camera-video" autoplay playsinline muted></video>
-        <canvas id="camera-preview-canvas" aria-hidden="true"></canvas>
-      </div>
-      <figcaption id="camera-preview-label" class="camera-preview__label" aria-live="polite"></figcaption>
-    </figure>
   </main>
   <canvas id="hand-cursor-canvas" aria-hidden="true"></canvas>
   <script type="module" src="./src/main.js"></script>

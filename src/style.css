@@ -44,9 +44,21 @@ body {
     linear-gradient(180deg, #dedbd4 0%, #d4d0c8 100%);
 }
 
-.museum-label {
-  flex: 0 1 320px;
+.left-column {
+  flex: 0 1 clamp(250px, 28vw, 320px);
   width: clamp(250px, 28vw, 320px);
+  max-width: 320px;
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.2vh, 14px);
+  margin-bottom: 6vh;
+}
+
+.museum-label {
+  flex: 0 0 auto;
+  width: 100%;
   height: auto;
   aspect-ratio: 4 / 5;
   max-width: 320px;
@@ -56,9 +68,9 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  align-self: stretch;
+  margin-bottom: 0;
   padding: clamp(.55rem, 1.1vw, .9rem);
-  align-self: end;
-  margin-bottom: 6vh;
   color: #2a2a2a;
   background: #f7f6f2;
   border: 1px solid rgba(0, 0, 0, .08);
@@ -640,13 +652,14 @@ body {
   pointer-events: none;
 }
 
-/* 左上角相機預覽（按 C 切換） */
+/* 展牌上方的相機預覽（按 C 切換） */
 .camera-preview {
-  position: fixed;
-  top: 14px;
-  left: 14px;
+  position: relative;
+  top: auto;
+  left: auto;
   z-index: 30;
-  width: clamp(140px, 14vw, 210px);
+  width: 100%;
+  max-width: 320px;
   margin: 0;
   padding: 5px 5px 0;
   border: 1px solid rgba(100, 78, 48, .35);
@@ -701,8 +714,16 @@ body {
   }
 
   .museum-label {
-    flex-basis: 300px;
-    width: clamp(230px, 34vw, 300px);
+    width: 100%;
+  }
+
+  .left-column {
+    flex-basis: clamp(230px, min(34vw, 42vh), 300px);
+    width: clamp(230px, min(34vw, 42vh), 300px);
+  }
+
+  .camera-preview {
+    max-width: 300px;
   }
 
   .painting-frame {
@@ -716,13 +737,25 @@ body {
     padding: 1vh 1vw;
   }
 
-  .museum-label {
-    flex: 0 1 44vw;
-    width: 44vw;
+  .left-column {
+    flex: 0 1 min(44vw, 34vh);
+    width: min(44vw, 34vh);
     min-width: 0;
     margin-bottom: 5vh;
+  }
+
+  .museum-label {
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 0;
     padding: 5px;
     font-size: clamp(8px, 2vw, 11px);
+  }
+
+  .camera-preview {
+    max-width: none;
+    padding: 3px 3px 0;
   }
 
   .guide-steps {
