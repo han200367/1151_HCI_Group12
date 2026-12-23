@@ -27,7 +27,7 @@ const elements = {
   video: byId('camera-video'),
   paintingPoints: byId('painting-points'),
   endingOverlay: byId('ending-overlay'),
-  handCursors: byId('hand-cursors'),
+  handCursorCanvas: byId('hand-cursor-canvas'),
   seal: byId('seal'),
   verses: byId('verses'),
   inkMaskLayers: byId('ink-mask-layers'),
@@ -59,7 +59,7 @@ const interpreter = new GestureInterpreter((signal) => {
 }, () => machine.stage);
 const debugOverlay = new DebugOverlay({
   canvas: elements.canvas,
-  cursorLayer: elements.handCursors,
+  cursorCanvas: elements.handCursorCanvas,
   frame: elements.frame,
   verses: elements.verses,
 });
@@ -86,6 +86,7 @@ async function startCamera() {
     tracker = new HandTracker({
       video: elements.video,
       onFrame: (hands, timestamp) => {
+        debugOverlay.updateCursors(hands);
         interpreter.observeFrame(hands, timestamp);
         frameCount += 1;
         if (timestamp - fpsStarted >= 1000) {
@@ -106,7 +107,10 @@ async function startCamera() {
 
 function animate(now) {
   machine.tick(now);
-  if (!tracker) debugOverlay.update({ hands: [], fps: 0, state: machine });
+  if (!tracker) {
+    debugOverlay.updateCursors([]);
+    debugOverlay.update({ hands: [], fps: 0, state: machine });
+  }
   requestAnimationFrame(animate);
 }
 
