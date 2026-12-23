@@ -72,3 +72,20 @@ test('a looser "7" (thumb out, index out, others curled) still counts, a tucked 
   points[4] = { x: 0.05, y: -0.45, z: 0 }; // 拇指收在掌心
   assert.equal(classifyHandPose(hand({ gestureLandmarks: points }), 'open', limits), 'point');
 });
+
+test('a pointing hand with the thumb only half open or bent is not a "7"', () => {
+  const points = landmarks([true, false, false, false]);
+  points[9] = { x: 0, y: -0.5, z: 0 };
+  points[5] = { x: -0.1, y: -0.5, z: 0 };
+  points[2] = { x: 0.1, y: -0.1, z: 0 };
+
+  // 拇指稍微張開，但距離食指根部不夠遠
+  points[3] = { x: 0.15, y: -0.25, z: 0 };
+  points[4] = { x: 0.12, y: -0.36, z: 0 }; // 離食指根部約 0.52 掌長
+  assert.equal(classifyHandPose(hand({ gestureLandmarks: points }), 'open', limits), 'point');
+
+  // 拇指張得夠遠，但第一指節明顯彎曲
+  points[3] = { x: 0.35, y: -0.15, z: 0 };
+  points[4] = { x: 0.3, y: -0.4, z: 0 };
+  assert.equal(classifyHandPose(hand({ gestureLandmarks: points }), 'open', limits), 'point');
+});
