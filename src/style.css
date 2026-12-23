@@ -203,6 +203,87 @@ body {
   background: #e8dcc8;
 }
 
+.scroll-gesture-guide {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 25;
+  width: clamp(190px, 25vh, 260px);
+  height: clamp(190px, 25vh, 260px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.scroll-gesture-guide.is-visible {
+  opacity: 1;
+}
+
+.scroll-gesture-guide.is-urgent {
+  transition-duration: 250ms;
+}
+
+.scroll-gesture-guide__mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: #b03d20;
+  -webkit-mask-image: var(--gesture-guide-mask);
+  mask-image: var(--gesture-guide-mask);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  opacity: .09;
+  transform: translateZ(0);
+  will-change: transform, opacity;
+}
+
+.scroll-gesture-guide.is-visible .scroll-gesture-guide__mark {
+  animation: gesture-guide-breathe 5s ease-in-out infinite;
+}
+
+.scroll-gesture-guide:not(.is-visible):not(.is-dissipating) .scroll-gesture-guide__mark {
+  opacity: 0;
+}
+
+.scroll-gesture-guide.is-dissipating {
+  opacity: 1;
+  transition: none;
+}
+
+.scroll-gesture-guide.is-dissipating .scroll-gesture-guide__mark {
+  animation: gesture-guide-dissipate 1680ms cubic-bezier(.16, .84, .44, 1) forwards;
+}
+
+@keyframes gesture-guide-breathe {
+  0%,
+  100% {
+    opacity: .09;
+    transform: translateZ(0) scale(.97);
+  }
+
+  50% {
+    opacity: .5;
+    transform: translateZ(0) scale(1.02);
+  }
+}
+
+@keyframes gesture-guide-dissipate {
+  0% {
+    opacity: max(var(--gesture-guide-dissipate-start-opacity, .32), .32);
+    transform: translateZ(0) scale(var(--gesture-guide-dissipate-start-scale, 1));
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateZ(0) scale(1.52);
+  }
+}
+
 .ink-mask-definitions {
   position: absolute;
   width: 0;

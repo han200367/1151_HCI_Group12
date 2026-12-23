@@ -5,6 +5,7 @@ import { GestureInterpreter } from './core/gestureInterpreter.js';
 import { HandTracker } from './core/handTracker.js';
 import { tuning } from './config/tuning.js';
 import { DebugOverlay } from './ui/debugOverlay.js';
+import { GestureGuide } from './ui/gestureGuide.js';
 import { registerEffects } from './effects/registry.js';
 import { triggerLocalVideo } from './effects/localVideos.js';
 import './style.css';
@@ -33,6 +34,7 @@ const elements = {
   inkMaskLayers: byId('ink-mask-layers'),
   wordEffects: byId('word-effects'),
   audioToggle: byId('audio-toggle'),
+  gestureGuide: byId('scroll-gesture-guide'),
 };
 
 const cachedWordRects = [];
@@ -100,8 +102,10 @@ function scheduleWordRectMeasurement() {
   });
 }
 
+let gestureGuide;
 const interpreter = new GestureInterpreter((signal) => {
   machine.handle(signal);
+  gestureGuide?.handleSignal(signal);
 }, () => machine.stage);
 const debugOverlay = new DebugOverlay({
   canvas: elements.canvas,
@@ -111,6 +115,11 @@ const debugOverlay = new DebugOverlay({
 });
 setupAudioButton(elements.audioToggle);
 registerEffects(eventBus, machine, elements);
+gestureGuide = new GestureGuide({
+  element: elements.gestureGuide,
+  bus: eventBus,
+  stateMachine: machine,
+});
 eventBus.on('stage:change', ({ to }) => {
   if (to === 'INTERACT') scheduleWordRectMeasurement();
   else clearCachedWordRects();
