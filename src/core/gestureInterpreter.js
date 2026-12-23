@@ -193,6 +193,7 @@ export class GestureInterpreter {
     this.verseCooldownUntil = 0;
     this.lastGestureDebugAt = new Map();
     this.pinchingHands = new Set();
+    this.versePoseIds = new Set();
     this.lastFrameTime = null;
     this.handCount = 0;
   }
@@ -244,21 +245,29 @@ export class GestureInterpreter {
     if (index === undefined) {
       this.verseCandidates.clear();
       this.zStroke = null;
+      this.reportVersePoses(new Set());
       return;
     }
     if (timestamp < this.verseCooldownUntil) {
       this.verseCandidates.clear();
       this.zStroke = null;
+      this.reportVersePoses(new Set());
       return;
     }
 
     if (stage === 'VERSE_3') {
-      this.observeZStroke(hands, timestamp);
+      const poseId = `${stage}:${verseGestures.zStroke}`;
+      const completed = this.observeZStroke(hands, timestamp);
+      const activePoseIds = this.zStroke || completed ? new Set([poseId]) : new Set();
+      this.reportVersePoses(activePoseIds);
+      if (completed) this.triggerVerse(verseGestures.zStroke, timestamp, poseId);
       return;
     }
 
     const matchingHands = new Set();
+    const activePoseIds = new Set();
     const beakDiagnostics = [];
+    let completedVerse = null;
     for (const hand of hands) {
       const landmarks = hand.gestureLandmarks;
       if (!landmarks || landmarks.length < 21) {
@@ -296,18 +305,20 @@ export class GestureInterpreter {
       }
       if (!gesture) continue;
       matchingHands.add(hand.id);
+      const poseId = `${stage}:${gesture}`;
+      activePoseIds.add(poseId);
 
       if (gesture === 'palmPress') {
         if (this.observePalmPress(hand.id, landmarks, scale, timestamp)) {
-          this.triggerVerse(verseGestures.palmPress, timestamp);
-          return;
+          completedVerse = { index: verseGestures.palmPress, poseId };
+          break;
         }
       } else if (this.observeStableGesture(hand.id, gesture, timestamp, tuning.verseGestures[`${gesture}HoldMs`])) {
         if (stage === 'VERSE_2') {
           this.logGestureDebug(stage, this.beakDebugDetails(beakDiagnostics), timestamp);
         }
-        this.triggerVerse(verseGestures[gesture], timestamp);
-        return;
+        completedVerse = { index: verseGestures[gesture], poseId };
+        break;
       }
     }
 
@@ -316,6 +327,17 @@ export class GestureInterpreter {
     }
     if (stage === 'VERSE_2') {
       this.logGestureDebug(stage, this.beakDebugDetails(beakDiagnostics), timestamp);
+    }
+    this.reportVersePoses(activePoseIds);
+    if (completedVerse) {
+      this.triggerVerse(completedVerse.index, timestamp, completedVerse.poseId);
+    }
+  }
+
+  reportVersePoses(activePoseIds) {
+    for (const poseId of activePoseIds) this.versePoseIds.add(poseId);
+    for (const poseId of this.versePoseIds) {
+      this.send({ type: 'verse:pose', poseId, isActive: activePoseIds.has(poseId) });
     }
   }
 
@@ -425,8 +447,7 @@ export class GestureInterpreter {
         dy,
         elapsedMs: timestamp - stroke.startedAt,
       }, timestamp);
-      this.triggerVerse(verseGestures.zStroke, timestamp);
-      return;
+      return true;
     }
 
     this.logGestureDebug('VERSE_3', {
@@ -484,8 +505,8 @@ export class GestureInterpreter {
     return timestamp - previous.startedAt >= holdMs;
   }
 
-  triggerVerse(index, timestamp) {
-    this.send({ type: 'verse', index });
+  triggerVerse(index, timestamp, poseId) {
+    this.send({ type: 'verse:complete', index, poseId });
     this.verseCandidates.clear();
     this.zStroke = null;
     this.verseCooldownUntil = timestamp + tuning.verseGestures.cooldownMs;
@@ -497,6 +518,7 @@ export class GestureInterpreter {
     this.verseCooldownUntil = 0;
     this.lastGestureDebugAt.clear();
     this.pinchingHands.clear();
+    this.versePoseIds.clear();
     this.lastFrameTime = null;
   }
 }
